@@ -1,0 +1,32 @@
+[
+  {
+    "id": "awaken_fungi_lanterns",
+    "displayName": "Light the Mushrooms",
+    "kind": "repair",
+    "regionId": "mosslight_hollow",
+    "prerequisites": [],
+    "vitalityReward": 30,
+    "description": "Join the tiny threads so the mushrooms can glow.",
+    "resultDescription": "The lantern fungi are glowing along the path through the hollow."
+  },
+  {
+    "id": "free_forest_spirit",
+    "displayName": "Free the Forest Spirit",
+    "kind": "free",
+    "regionId": "mosslight_hollow",
+    "prerequisites": ["awaken_fungi_lanterns"],
+    "vitalityReward": 30,
+    "description": "Follow three lights to wake the spirit inside the woven cocoon.",
+    "resultDescription": "The spirit bows and carries a trail of stars into the trees."
+  },
+  {
+    "id": "listen_to_whisper_tree",
+    "displayName": "Listen to the Whisper Tree",
+    "kind": "listen",
+    "regionId": "mosslight_hollow",
+    "prerequisites": ["free_forest_spirit"],
+    "vitalityReward": 30,
+    "description": "The branches are humming. Play their song back to them.",
+    "resultDescription": "The Whisper Tree has answered your call. Mooncaps shine along the path beneath its branches."
+  }
+]

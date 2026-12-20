@@ -1,0 +1,18 @@
+{
+  "id": "sunken_garden",
+  "displayName": "Sunken Garden",
+  "description": "A garden of little streams, lotus flowers and humming bees.",
+  "initialState": "blighted",
+  "accent": "#8dd5c2",
+  "vitality": {
+    "awakeningThreshold": 25,
+    "thrivingThreshold": 70,
+    "max": 90
+  },
+  "spawnPoint": [18, 1.1, -9],
+  "tasks": [
+    "repair_irrigation",
+    "plant_lotus_seeds",
+    "free_pollinators"
+  ]
+}

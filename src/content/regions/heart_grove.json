@@ -1,0 +1,14 @@
+{
+  "id": "heart_grove",
+  "displayName": "Heart Grove",
+  "description": "A warm central sanctuary that brightens as the valley heals.",
+  "initialState": "blighted",
+  "accent": "#ffd780",
+  "vitality": {
+    "awakeningThreshold": 25,
+    "thrivingThreshold": 70,
+    "max": 100
+  },
+  "spawnPoint": [-17.2, 1.1, 5.8],
+  "tasks": []
+}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Sunken Garden water lily</title>
+  <polygon class="stem" fill="#9d8452" points="48,93 47,78 48,62 51,58 52,73 52,92"/>
+  <polygon class="leaf" fill="#ad9a61" points="50,81 38,80 22,72 12,60 26,63 42,70"/>
+  <polygon class="leaf" fill="#ad9a61" points="51,73 58,63 71,56 87,52 79,64 64,71"/>
+  <polygon class="bloom" fill="#deb87b" points="50,57 39,45 41,30 49,13 58,29 61,43"/>
+  <polygon class="leaf" fill="#ad9a61" points="48,60 33,57 23,45 17,29 31,34 42,44"/>
+  <polygon class="leaf" fill="#ad9a61" points="52,59 59,44 71,33 83,28 78,43 68,55"/>
+  <polygon class="bloom" fill="#deb87b" points="50,64 33,61 20,54 8,43 23,46 37,51"/>
+  <polygon class="bloom" fill="#deb87b" points="51,63 64,51 78,47 94,43 83,54 68,61"/>
+</svg>

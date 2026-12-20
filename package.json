@@ -1,0 +1,35 @@
+{
+  "name": "heart-grove",
+  "private": true,
+  "version": "3.3.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:smoke": "playwright test",
+    "check:bundle": "node scripts/check-bundle-budget.mjs",
+    "study:characters": "node scripts/render-character-study.mjs",
+    "souvenir:sample": "node scripts/generate-souvenir-card.mjs",
+    "audit:full": "npm run test && npm run build && npm run check:bundle",
+    "preview": "vite preview",
+    "review": "vite preview --host 127.0.0.1 --port 4174"
+  },
+  "dependencies": {
+    "@fontsource/cormorant-garamond": "^5.3.0",
+    "@fontsource/nunito-sans": "^5.3.0",
+    "@pmndrs/vanilla": "^1.25.0",
+    "@upstash/redis": "^1.37.0",
+    "@vercel/analytics": "^2.0.1",
+    "postprocessing": "^6.39.6",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.0",
+    "@types/three": "^0.187.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.0.1",
+    "vitest": "^4.1.10"
+  }
+}

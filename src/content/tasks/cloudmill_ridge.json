@@ -1,0 +1,32 @@
+[
+  {
+    "id": "restart_windmill",
+    "displayName": "Restart the Windmill",
+    "kind": "repair",
+    "regionId": "cloudmill_ridge",
+    "prerequisites": [],
+    "vitalityReward": 30,
+    "description": "The sails are still. Join the wind channels to turn them again.",
+    "resultDescription": "The sails are turning again beside the miller’s cottage."
+  },
+  {
+    "id": "mend_rope_route",
+    "displayName": "Mend the Rope Bridge",
+    "kind": "repair",
+    "regionId": "cloudmill_ridge",
+    "prerequisites": ["restart_windmill"],
+    "vitalityReward": 30,
+    "description": "Carry the rope between the glowing pegs by the bridge.",
+    "resultDescription": "New lashings hold the timber bridge across the millstream."
+  },
+  {
+    "id": "guide_birds_skyward",
+    "displayName": "Guide the Birds Skyward",
+    "kind": "guide",
+    "regionId": "cloudmill_ridge",
+    "prerequisites": ["mend_rope_route"],
+    "vitalityReward": 30,
+    "description": "Sing with the little bird and watch the flock take flight.",
+    "resultDescription": "The flock has taken wing. Below it, the mill turns beside the mended crossing."
+  }
+]

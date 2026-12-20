@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Cloudmill swift feather</title>
+  <polygon class="stem" fill="#a4865f" points="19,92 34,76 51,58 65,39 77,20 80,16 75,31 59,55 39,79 22,97"/>
+  <polygon class="leaf" fill="#b69c65" points="33,76 31,61 36,48 40,45 39,57 45,40 54,30 48,49 58,27 74,17 83,9 77,25 62,44 47,61"/>
+  <polygon class="bloom" fill="#d3bc81" points="37,76 52,58 64,44 76,28 81,19 78,35 70,49 61,57 70,53 63,62 52,67 58,66 48,74"/>
+</svg>

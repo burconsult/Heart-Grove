@@ -1,0 +1,120 @@
+.moth-song {
+  --gold: #edcd8b;
+  --cream: #fff5d8;
+  color: var(--cream);
+  width: min(755px, 96vw);
+  max-width: none;
+  max-height: 95dvh;
+  margin: auto;
+  padding: 24px clamp(15px, 4vw, 44px) 20px;
+  border-radius: 28px;
+  border: 1px solid #bea271;
+  box-shadow: inset 0 0 0 6px #112b25, inset 0 0 0 7px #ddbc7744, 0 24px 80px #05171199;
+  text-align: center;
+  background: radial-gradient(ellipse at top, #305245, transparent 68%), #102923;
+  overscroll-behavior: contain;
+}
+.moth-song::backdrop { background: #041616b8; backdrop-filter: blur(6px); }
+.moth-song button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: 800 .86rem/1.25 var(--font-ui);
+  cursor: pointer;
+}
+.moth-song button:focus-visible { outline: 2px solid #fff2c6; outline-offset: 3px; }
+.moth-song button:disabled { cursor: default; color: #acbbaf; }
+.moth-song .song-close { position: absolute; top: 12px; right: 12px; font-size: 1.65rem; font-weight: 400; width: 44px; height: 44px; border-radius: 50%; background: #ffffff12; }
+.song-emblem { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.song-emblem::before, .song-emblem::after {
+  content: ''; width: 90px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold));
+}
+.song-emblem::after { transform: rotate(180deg); }
+.song-emblem svg { width: 57px; }
+.moth-song h2 { margin: 3px 0 6px; font: 600 clamp(2rem, 5vw, 2.95rem)/1 var(--font-display); }
+.moth-song p { margin: auto; max-width: 51ch; color: #dae6d6; font-size: .92rem; line-height: 1.45; }
+.song-windows { display: grid; grid-template-columns: repeat(5, 1fr); margin: 22px auto 14px; gap: clamp(5px, 1.6vw, 19px); }
+.song-windows button { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.song-window {
+  display: grid; place-items: center; position: relative; width: 100%; aspect-ratio: .82;
+  border: 1px solid #dcc38973; border-radius: 100px 100px 6px 6px; isolation: isolate;
+}
+.song-window i, .song-window::before { position: absolute; inset: 3px; border-radius: inherit; z-index: -2; }
+.song-window i { background: url('/art/pocket-gardens.webp') left top / 200% 200%; filter: saturate(.62); opacity: .65; }
+.song-window::before { content: ''; z-index: -1; background: linear-gradient(180deg, transparent 10%, #0d1d2099); }
+[data-region=heart_grove] .song-window i { background: url('/ui/heart-grove.webp') 65% center / cover; }
+[data-region=cinder_meadow] .song-window i { background-position: right top; }
+[data-region=mosslight_hollow] .song-window i { background-position: left bottom; }
+[data-region=cloudmill_ridge] .song-window i { background-position: right bottom; }
+.song-window span {
+  width: 61%; aspect-ratio: 1; margin-top: 16%; display: grid; place-items: center;
+  border: 1px solid #efd4939e; border-radius: 50%; background: #132620d9; box-shadow: 0 0 0 3px #14221c77;
+}
+.song-window svg { width: 78%; filter: saturate(.4); }
+.song-name { margin: 0 -6px; font-size: .85rem; }
+.song-windows button:is([aria-pressed=true],:hover,.found) .song-window i { filter: none; opacity: 1; }
+.song-windows button:is([aria-pressed=true],:hover,.found) svg { filter: none; }
+.song-windows button[aria-pressed=true] .song-window {
+  border-color: var(--gold); box-shadow: 0 0 0 2px #13372d, 0 0 0 3px var(--gold), 0 0 25px #ffce7844;
+}
+.song-windows button[aria-pressed=true] .song-name { color: var(--gold); }
+:is(.found,.tracked) .song-window::after {
+  content: '✓'; position: absolute; top: -8px; color: #11352c; background: var(--echo);
+  border: 2px solid #16372c; width: 23px; height: 23px; line-height: 23px; border-radius: 50%;
+}
+.tracked .song-window::after { content: '✦'; }
+.found .song-window span { border-color: var(--echo); box-shadow: 0 0 16px var(--echo); }
+.song-notes { display: flex; gap: clamp(3px, .7vw, 7px); margin-top: auto; height: 20px; align-items: center; }
+.song-notes i { width: 6px; height: 6px; border: 1px solid #b2cdb3aa; border-radius: 50%; }
+.found .song-notes i { background: var(--echo); transform: translateY(calc(6px - var(--pitch)*2.5px)); }
+.song-notes i.sounding { background: white; box-shadow: 0 0 0 3px var(--echo), 0 0 14px 6px var(--echo); }
+.song-detail { padding: 14px 0; border-top: 1px solid #d8c08245; }
+.song-detail strong { display: block; font: 800 .72rem/1.3 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
+.moth-song .song-action { padding: 12px 24px; min-height: 44px; border-radius: 30px; }
+.moth-song .song-action:enabled {
+  border: 1px solid #ffebb4;
+  background: linear-gradient(#ffe9aa, #f8c86b);
+  box-shadow: inset 0 2px 0 #fffae2ab, 0 3px 0 #a36c38;
+  color: #143a2b;
+}
+.moth-song .song-action:active { box-shadow: inset 0 2px 4px #9b4f2966; }
+.moth-song .song-action:enabled:hover { background: #fff1c4; }
+.moth-song footer { margin-top: 15px; border-top: 1px solid #d8c08245; padding-top: 6px; display: flex; align-items: center; justify-content: space-between; color: var(--gold); font-size: .82rem; font-weight: 700; }
+.moth-song .song-listen { min-height: 44px; }
+.song-listen::before { content: '♫'; margin-right: 7px; }
+.high-contrast .moth-song { background: #06170f; }
+.high-contrast .moth-song p { color: white; }
+@media (max-width: 560px) {
+  .moth-song { padding: 22px 15px 10px; }
+  .song-windows { gap: 9px; }
+  .song-window { aspect-ratio: .62; }
+  .song-window span { width: 87%; }
+  .song-name { font-size: .74rem; margin: 0 -3px; }
+  .song-window i, .song-window::before { inset: 1px; }
+  .song-emblem svg { width: 43px; }
+  .moth-song p { font-size: .86rem; }
+}
+@media (max-width: 394px) {
+  .song-windows { gap: 8px; }
+  .song-name { display: none; }
+  .song-windows button { gap: 4px; }
+  .moth-song .song-close { top: 8px; right: 8px; }
+}
+@media (max-width: 480px) {
+  .large-text .song-name { display: none; }
+}
+@media (max-height: 550px) {
+  .moth-song { padding-block: 14px 8px; }
+  .song-emblem { display: none; }
+  .moth-song h2 { font-size: 1.8rem; }
+  .song-windows { margin: 14px auto 6px; }
+  .song-window { max-width: 62px; aspect-ratio: 1.1; }
+  .song-windows button { gap: 3px; }
+  .song-detail { padding: 6px 0; }
+  .moth-song p { max-width: none; font-size: .8rem; }
+  .moth-song footer { margin-top: 6px; padding-top: 0; }
+}
+.moth-song :is(.song-close, .song-listen):enabled:hover { background-color: #ffffff20; }
+.moth-song button:disabled { opacity: .84; }
+.moth-song footer { gap: 6px 12px; flex-wrap: wrap; }

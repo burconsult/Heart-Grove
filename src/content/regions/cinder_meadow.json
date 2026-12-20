@@ -1,0 +1,18 @@
+{
+  "id": "cinder_meadow",
+  "displayName": "Cinder Meadow",
+  "description": "Two little foxes live among the poppies and golden barley.",
+  "initialState": "blighted",
+  "accent": "#f3aa63",
+  "vitality": {
+    "awakeningThreshold": 25,
+    "thrivingThreshold": 70,
+    "max": 90
+  },
+  "spawnPoint": [-18, 1.1, -6],
+  "tasks": [
+    "clear_ash_beds",
+    "ring_wind_chimes",
+    "guide_foxes_home"
+  ]
+}

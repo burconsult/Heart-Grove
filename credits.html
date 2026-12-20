@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#182c24" />
+    <meta name="description" content="Meet the people behind Heart Grove, explore the four pocket gardens and trace the story of Burconsult’s game." />
+    <meta property="og:title" content="About &amp; credits · Heart Grove" />
+    <meta property="og:description" content="Meet the people behind Heart Grove, explore the four pocket gardens and trace the story of Burconsult’s game." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Heart Grove" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The gardener in a golden cape follows lanterns to the flowering Heart Tree at dusk." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:creator" content="@burconsult" />
+    <meta name="twitter:image:alt" content="The gardener in a golden cape follows lanterns to the flowering Heart Tree at dusk." />
+    <title>About &amp; credits · Heart Grove</title>
+    <link rel="icon" href="/ui/grove-mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/ui/about.css" />
+  </head>
+  <body id="top">
+    <a class="skip-link" href="#gardens">Skip to the pocket gardens</a>
+    <header class="hero">
+      <div class="page-width">
+        <nav class="masthead" aria-label="Page navigation">
+          <a href="/" class="brand" data-game-link>
+            <img src="/ui/grove-mark.svg" width="30" height="30" alt="" /><span>Heart Grove</span>
+          </a>
+          <div class="nav-links">
+            <a href="#credits">Credits</a>
+            <a href="/" class="game-link" data-game-link>
+              <span data-game-label>Play Heart Grove</span><span aria-hidden="true"> &rarr;</span>
+            </a>
+          </div>
+        </nav>
+        <div class="hero-copy">
+          <h1><span>About · Version 3.3</span> Heart Grove</h1>
+          <p>A wick glimmers on a misty path. Beyond it, Juniper waits by a fading tree. Your work as a gardener starts with that one small light.</p>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section class="gardens page-width" id="gardens" aria-labelledby="gardens-heading">
+        <h2 id="gardens-heading">The pocket gardens</h2>
+        <p class="intro">Four gates share the Heart Tree’s roots. Step through each one and help its keeper bring a little life back to the valley.</p>
+        <ul class="garden-list">
+          <li>
+            <div class="vista sunken" aria-hidden="true"></div>
+            <h3>Sunken Garden</h3>
+            <p>Bring water to the lotus beds and free the bees.</p>
+          </li>
+          <li>
+            <div class="vista cinder" aria-hidden="true"></div>
+            <h3>Cinder Meadow</h3>
+            <p>Ring the copper chimes and lead the foxes home.</p>
+          </li>
+          <li>
+            <div class="vista mosslight" aria-hidden="true"></div>
+            <h3>Mosslight Hollow</h3>
+            <p>Rekindle the lantern fungi and listen to the Whisper Tree.</p>
+          </li>
+          <li>
+            <div class="vista ridge" aria-hidden="true"></div>
+            <h3>Cloudmill Ridge</h3>
+            <p>Set the mill turning and call the flock into the updraft.</p>
+          </li>
+        </ul>
+        <p class="play-notes"><strong>Playing in your browser</strong> The gardens use WebGL&nbsp;2 and support keyboard, mouse, and touch. Open Guide for controls, subtitles, reduced motion and graphics quality. Your journey saves in this browser when local storage is available.</p>
+      </section>
+
+      <section class="credits" id="credits" aria-labelledby="credits-heading">
+        <div class="credits-layout page-width">
+          <div class="credits-author">
+            <h2 id="credits-heading">Credits</h2>
+            <p>Created by <a href="https://x.com/burconsult">Burconsult</a></p>
+            <nav class="credit-links" aria-label="Explore the credits">
+              <a href="https://github.com/burconsult/Heart-Grove">Heart Grove on GitHub <span aria-hidden="true">↗</span></a>
+              <a href="#history">Earlier editions</a>
+            </nav>
+          </div>
+          <div>
+            <section class="edition-current" aria-labelledby="edition-valley">
+              <h3 id="edition-valley">The Living Valley <span>Version 3.3 · Standalone game</span></h3>
+              <p>This edition was almost entirely reworked using OpenAI’s GPT-6.3 Astra.</p>
+              <p>Three.js shapes the gardener, the eight keepers and the wildlife. Watch the color return to a keeper’s cheeks and the flower on their collar unfold. After three repairs, they can follow you back to the Heart Tree.</p>
+            </section>
+            <dl class="credit-list">
+              <div>
+                <dt>Illustration</dt>
+                <dd>OpenAI ImageGen supplied the title illustration, gardener reference painting, five painted horizons and twelve landscape and portrait views for the crossings.</dd>
+              </div>
+              <div>
+                <dt>Voices &amp; music</dt>
+                <dd><a href="https://elevenlabs.io/">ElevenLabs</a> supplied the keepers’ voices, sounds for the gardens and the piano, violin and plucked strings in the Night Bloom Waltz. The gardener’s farewell uses Lyra, ElevenLabs v4.</dd>
+              </div>
+              <div>
+                <dt>Voice cast</dt>
+                <dd>Juniper and the opening note · Arabella<br />Ferrin · Chris<br />Sable · Brian<br />Rowan · Bill<br />Mira and Ember · Bella<br />Lumen · Alice<br />Tavi · Charlie</dd>
+              </div>
+              <div>
+                <dt>Development</dt>
+                <dd>Built with <a href="https://threejs.org/">Three.js</a>, <a href="https://www.typescriptlang.org/">TypeScript</a>, <a href="https://vite.dev/">Vite</a>, and <a href="https://github.com/pmndrs/drei-vanilla">@pmndrs/vanilla</a>.</dd>
+              </div>
+              <div>
+                <dt>Typography</dt>
+                <dd><a href="/ui/Cormorant-Garamond-LICENSE.txt">Cormorant Garamond</a> and <a href="/ui/Nunito-Sans-LICENSE.txt">Nunito Sans</a> are bundled under the SIL Open Font License.</dd>
+              </div>
+            </dl>
+            <section class="edition-history" id="history" aria-labelledby="history-title">
+              <h3 id="history-title">Earlier editions</h3>
+              <h4>Version 2.0 · The valley in bloom</h4>
+              <p>Burconsult revisited the gardens with OpenAI GPT-6.2 Astra in Codex. An earlier gardener’s head was modeled from the reference painting with <a href="https://fal.ai/models/hitem3d/hi3d/image-to-3d">Hi3D Portrait on fal</a>.</p>
+              <h4>Version 1.0 · Bloombound</h4>
+              <p>Heart Grove began as Burconsult’s game jam project, Bloombound. Quaternius’s Adventurer was the first gardener to walk through the four gates, among imported scenery and shapes built in Three.js.</p>
+              <a class="source-link" href="https://github.com/burconsult/BloomBound">Original Bloombound source on GitHub <span aria-hidden="true">↗</span></a>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="page-width">
+      <a href="/" class="footer-link" data-game-link><span aria-hidden="true">← </span><span data-game-label>Play Heart Grove</span></a>
+      <a href="#top" aria-label="Back to top">Back to top ↑</a>
+    </footer>
+    <script type="module" src="/src/ui/companionNavigation.ts"></script>
+  </body>
+</html>

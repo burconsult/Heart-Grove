@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Mosslight lantern caps</title>
+  <polygon class="stem" fill="#ab8f69" points="45,91 51,75 54,59 54,38 58,36 60,55 57,72 52,91"/>
+  <polygon class="leaf" fill="#b8ad85" points="28,40 34,29 44,19 54,12 60,11 69,17 82,30 86,38 67,42 48,44"/>
+  <polygon class="bloom" fill="#edcd9a" points="29,40 48,39 68,38 86,36 84,40 69,44 49,46 34,44"/>
+  <polygon class="stem" fill="#ab8f69" points="28,85 29,74 28,64 32,62 35,72 34,85"/>
+  <polygon class="leaf" fill="#b8ad85" points="13,64 18,55 27,48 32,47 40,53 48,61 36,65 23,67"/>
+  <polygon class="bloom" fill="#edcd9a" points="72,61 74,56 77,61 74,66"/>
+  <polygon class="bloom" fill="#edcd9a" points="71,77 73,73 76,77 73,81"/>
+</svg>

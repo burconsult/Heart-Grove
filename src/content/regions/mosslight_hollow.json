@@ -1,0 +1,18 @@
+{
+  "id": "mosslight_hollow",
+  "displayName": "Mosslight Hollow",
+  "description": "A moonlit wood where mushrooms glow and a tree whispers songs.",
+  "initialState": "blighted",
+  "accent": "#8ff0b2",
+  "vitality": {
+    "awakeningThreshold": 25,
+    "thrivingThreshold": 70,
+    "max": 90
+  },
+  "spawnPoint": [-12, 1.1, 18],
+  "tasks": [
+    "awaken_fungi_lanterns",
+    "free_forest_spirit",
+    "listen_to_whisper_tree"
+  ]
+}

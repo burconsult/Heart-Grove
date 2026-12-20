@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="640" viewBox="0 0 540 1080">
+  <title>Moon moth wing plates</title>
+  <desc>Right forewing and hindwing. Their outlines form the mesh and their painted scales follow it through flight.</desc>
+  <defs>
+    <linearGradient id="fore-silk" x1="0" y1=".8" x2=".95" y2=".12" gradientUnits="objectBoundingBox">
+      <stop stop-color="#8eb7a2"/><stop offset=".45" stop-color="#c1e8a5"/><stop offset=".72" stop-color="#dfe7aa"/><stop offset="1" stop-color="#82c8b7"/>
+    </linearGradient>
+    <linearGradient id="hind-silk" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#a1ddbb"/><stop offset=".5" stop-color="#abd6a2"/><stop offset=".76" stop-color="#6aab9d"/><stop offset="1" stop-color="#b991b3"/>
+    </linearGradient>
+    <path id="forewing" d="M0 319 C95 185 337 53 474 38 Q519 32 530 50 Q520 126 470 190 Q462 197 454 195 Q453 218 422 243 Q414 250 405 247 Q400 271 369 294 Q357 301 348 299 Q336 324 297 350 Q237 393 171 396 Q74 388 0 364 Z"/>
+    <path id="hindwing" d="M0 495 C132 473 314 526 322 644 Q329 679 301 726 Q281 752 263 761 Q269 826 257 863 C244 928 269 985 306 1036 C240 1017 201 964 196 906 Q189 849 162 829 Q148 831 135 809 Q116 815 102 789 Q76 787 64 751 C24 704 6 625 0 546 Z"/>
+    <clipPath id="front-edge"><use href="#forewing"/></clipPath>
+    <clipPath id="back-edge"><use href="#hindwing"/></clipPath>
+    <g id="moon-eye">
+      <path fill="#72536d" d="M-42 9 C-27-13-8-31 15-28 Q36-25 42-8 C23 3 6 20-12 24 Q-31 30-42 9Z"/>
+      <path fill="#e1b467" d="M-34 9 C-16-10-4-22 14-22 Q27-21 32-10 C16 0-1 17-15 18 Q-28 20-34 9Z"/>
+      <path fill="#4f7275" d="M-24 8 Q2-18 22-15 Q12-4-2 8 Q-17 17-24 8Z"/>
+      <path fill="#f6edc1" d="M-20 8 Q6-17 21-15 Q4-9-4 3 Q-14 14-20 8Z"/>
+    </g>
+  </defs>
+  <g id="forewing-plate" clip-path="url(#front-edge)">
+    <use href="#forewing" fill="url(#fore-silk)"/>
+    <path fill="#71aa94" d="M-7 364 Q207 340 342 234 Q443 160 532 65 Q468 212 362 301 Q231 420 71 402Z"/>
+    <path fill="#e6e5b3" d="M115 386 C250 351 406 239 494 125 C412 259 275 362 161 384 Q137 389 115 386Z"/>
+    <g fill="none" stroke="#618d7b" stroke-linecap="round" stroke-width="3.2">
+      <path d="M8 347 Q133 282 249 216 Q329 154 427 85 M98 299 Q184 245 231 170 M155 265 Q256 260 324 243 Q382 223 447 184 M251 215 Q340 203 422 148 M92 318 Q168 310 235 318 Q291 318 369 283 M184 315 Q254 343 295 348"/>
+    </g>
+    <path fill="#71516c" d="M-5 291 C155 135 405-9 546 26 L538 65 Q489 63 463 72 C286 96 137 230 2 337Z"/>
+    <path fill="#bd898d" d="M-3 320 Q242 60 476 40 Q512 36 540 44 L524 53 Q489 49 457 58 Q242 105 0 331Z"/>
+    <path fill="#f7d797" d="M270 143 Q402 45 509 57 Q441 59 378 93 Q320 119 270 147Z"/>
+    <use href="#moon-eye" transform="translate(286 201) rotate(-13)"/>
+  </g>
+  <g id="hindwing-plate" clip-path="url(#back-edge)">
+    <use href="#hindwing" fill="url(#hind-silk)"/>
+    <path fill="#82b69b" d="M12 589 Q121 701 232 698 Q305 686 329 626 Q322 754 213 776 Q124 783 61 721Z"/>
+    <path fill="none" stroke="#d8dca6" stroke-width="13" d="M48 715 Q165 823 283 724"/>
+    <path fill="#658d89" d="M-8 610 C67 757 132 778 176 807 Q209 831 215 903 C220 957 261 1003 307 1037 Q223 1019 192 932 Q160 846 84 812Z"/>
+    <g fill="none" stroke="#68978b" stroke-linecap="round" stroke-width="3">
+      <path d="M13 545 Q98 601 196 630 Q264 653 315 649 M21 553 Q83 637 133 698 Q180 753 216 779 M95 644 Q151 680 221 692 Q278 705 305 687 M71 610 Q156 629 225 597 Q263 583 277 577 M126 693 Q125 753 147 800"/>
+    </g>
+    <path fill="none" stroke="#cfb5a9" stroke-width="9" d="M271 738 Q243 816 236 879 Q231 961 295 1021"/>
+    <path fill="#ad8ba4" d="M194 897 Q230 974 293 1000 L316 1043 Q216 1016 194 897Z"/>
+    <use href="#moon-eye" transform="translate(202 649) rotate(13) scale(.78)"/>
+  </g>
+</svg>

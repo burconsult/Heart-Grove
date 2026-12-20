@@ -1,0 +1,77 @@
+.portal-passage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: #fff5d3;
+  border: 0;
+  outline: none;
+  overflow: hidden;
+  pointer-events: auto;
+  touch-action: none;
+}
+.portal-passage::backdrop { background: transparent; }
+.portal-passage canvas { width: 100%; height: 100%; }
+.portal-passage.in-motion.through::before {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  background: radial-gradient(ellipse 37% 52% at 54% 40%, #fff9ad44, transparent),
+              linear-gradient(123deg, transparent 38%, #fff0c51b 43%, transparent 45%, #ffefac24 48%, transparent 51%);
+  animation: light-in-the-arch 4.2s ease-in-out alternate infinite;
+}
+@keyframes light-in-the-arch {
+  from { opacity: 0; transform: translateX(-8%); }
+  to { opacity: 1; transform: translateX(8%); }
+}
+
+.passage-name {
+  position: absolute;
+  inset: 68% 0 auto;
+  text-align: center;
+  opacity: 0;
+  color: #fff4d5;
+  font: 600 clamp(2.1rem, min(8.2vw, 9vh), 5.7rem)/1.06 var(--font-display);
+  text-shadow: 0 2px 7px #122432, 0 0 24px #132034eb;
+}
+.passage-name::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 100%;
+  margin: auto;
+  width: min(47vw, 21rem);
+  height: .8em;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 40'%3E%3Cg fill='%23ffdf98'%3E%3Cpath d='M0 22Q130 17 144 20Q133 25 0 22M320 22Q190 17 176 20Q187 25 320 22M160 2Q162 18 175 20Q162 22 160 37Q158 22 145 20Q158 18 160 2'/%3E%3Cpath d='M153 16Q147 4 135 6Q140 15 153 16M167 16Q173 4 185 6Q180 15 167 16M152 25Q146 31 138 28Q142 23 152 25M168 25Q174 31 182 28Q178 23 168 25'/%3E%3C/g%3E%3C/svg%3E");
+  filter: drop-shadow(0 1px 5px #13262b);
+}
+.scene-transitioning .hud-layer {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .14s;
+}
+.high-contrast .passage-name {
+  background: #112232ee;
+  color: white;
+  padding: .14em;
+}
+
+.portal-passage i {
+  position: absolute;
+  width: .36rem;
+  height: .36rem;
+  background: #ffffd1;
+  border-radius: 50%;
+  box-shadow: 0 0 .23rem .07rem #ffe7ad, 0 0 .64rem .17rem #ffc651;
+  animation: gate-pollen 2.76s linear infinite;
+}
+.portal-passage:not(.through) i { visibility: hidden; }
+@keyframes gate-pollen {
+  0% { transform: translate(0,4vh) scale(.2); opacity: 0; }
+  46% { opacity: .9; transform: translate(1.3vw,-1vh) scale(.94); }
+  100% { opacity: 0; transform: translate(.3vw,-9vh) scale(.3); }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "cloudmill_ridge",
+  "displayName": "Cloudmill Ridge",
+  "description": "Hummingbirds gather by a windmill high above the valley.",
+  "initialState": "blighted",
+  "accent": "#b0d6ff",
+  "vitality": {
+    "awakeningThreshold": 25,
+    "thrivingThreshold": 70,
+    "max": 90
+  },
+  "spawnPoint": [18, 1.1, 18],
+  "tasks": [
+    "restart_windmill",
+    "mend_rope_route",
+    "guide_birds_skyward"
+  ]
+}

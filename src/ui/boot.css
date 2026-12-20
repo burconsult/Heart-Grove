@@ -1,0 +1,14 @@
+.boot-screen {
+  position: fixed; inset: 0; z-index: 500; padding: 24px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  background: linear-gradient(0deg, #142b24ee, #142b24b8 65%, #142b24ad), url('/ui/heart-grove.webp') 64% center / cover, #182d25;
+  color: #fff5db;
+}
+.boot-screen::before { content: ''; width: 40px; height: 40px; margin-bottom: 16px; background: url('/ui/grove-mark.svg') center / contain; }
+.boot-screen h1 { font: 600 clamp(2.8rem, 8vw, 5rem)/1.05 var(--font-display); margin: 0; }
+.boot-screen p { max-width: 31em; margin: .8rem 0 1rem; line-height: 1.6; }
+.boot-screen button {
+  border: 1px solid #f5e1a7; background: #e6c889; color: #213526; border-radius: 5px;
+  min-height: 44px; font: 800 .9rem var(--font-ui); padding: 10px 16px; cursor: pointer;
+}
+.boot-screen button:focus-visible { outline: 2px solid #fff4d2; outline-offset: 3px; }

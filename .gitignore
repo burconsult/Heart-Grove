@@ -1,0 +1,12 @@
+node_modules
+dist
+.generated
+.DS_Store
+.vercel
+playwright-report
+.playwright-mcp/
+test-results
+coverage
+.env
+.env.*
+!.env.example

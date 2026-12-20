@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Traveller’s saffron wool with a woven meadow border</title>
+  <defs>
+    <linearGradient id="wool" x2="0.18" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#b87932"/>
+      <stop offset=".39" stop-color="#cf913d"/>
+      <stop offset=".86" stop-color="#dea044"/>
+      <stop offset="1" stop-color="#ce8d38"/>
+    </linearGradient>
+    <filter id="wool-grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".17 .25" numOctaves="3" seed="12"/>
+      <feColorMatrix values="0 0 0 0 .33  0 0 0 0 .16  0 0 0 0 .06  2.2 0 0 0 -.91"/>
+    </filter>
+    <path id="leaf" d="M0 0Q-8-7-6-19Q3-14 0 0Z"/>
+    <g id="meadow" fill="#ecba67">
+      <path d="M0 472Q12 461 22 464T64 464" fill="none" stroke="#edb65b" stroke-width="2.8"/>
+      <use href="#leaf" transform="translate(9 465) rotate(-22)"/>
+      <use href="#leaf" transform="translate(21 464) rotate(64) scale(.88)"/>
+      <use href="#leaf" transform="translate(36 466) rotate(-17) scale(.74)"/>
+      <use href="#leaf" transform="translate(47 465) rotate(67)"/>
+    </g>
+    <g id="sprig">
+      <path d="M0 0Q-2 -52 42 -77M6 -36Q31 -39 49 -55" fill="none" stroke="#ffe3a2" stroke-width="4.5"/>
+      <use href="#leaf" transform="translate(37 -73) rotate(53) scale(1.3)"/>
+      <use href="#leaf" transform="translate(8 -33) rotate(-24) scale(1.25)"/>
+      <use href="#leaf" transform="translate(23 -42) rotate(73) scale(1.25)"/>
+      <use href="#leaf" transform="translate(45 -51) rotate(45)"/>
+    </g>
+    <g id="crest" fill="#ffe09a">
+      <path d="M0 -76C-8 -115 -70 -129 -68 -163C-110 -115 -68 -74 -17 -52C-2 -20 -18 -9 -37 0Q0 -9 37 0C18 -9 2 -20 17 -52C68 -74 110 -115 68 -163C70 -129 8 -115 0 -76Z" fill="#ac522d" opacity=".75"/>
+      <use href="#sprig" transform="translate(0 -26) scale(1.22 1.13)"/>
+      <use href="#sprig" transform="translate(0 -26) scale(-1.22 1.13)"/>
+      <path d="M0 -70Q-27 -99 0 -129Q27 -99 0 -70M0 -141L-6 -151L0 -167L6 -151Z"/>
+      <path d="M-30 -18Q0 -30 30 -18M-46 -31Q0 -42 46 -31" fill="none" stroke="#f5c36f" stroke-width="4"/>
+    </g>
+  </defs>
+  <rect width="512" height="512" fill="url(#wool)"/>
+  <rect width="512" height="512" filter="url(#wool-grain)" opacity=".19"/>
+  <path d="M0 0H43C51 148 29 373 2 512H0ZM512 0H481Q477 216 512 430Z" fill="#ad692c" opacity=".32"/>
+  <path d="M0 500H512V512H0Z" fill="#995b2c"/>
+  <path d="M0 478Q84 473 168 478T336 478T512 478V497H0Z" fill="#bd762e"/>
+  <path d="M0 487H512M0 504H512" fill="none" stroke="#efbb69" stroke-width="2.5"/>
+  <g>
+    <use href="#meadow"/>
+    <use href="#meadow" x="64"/>
+    <use href="#meadow" x="128"/>
+    <use href="#meadow" x="192"/>
+    <use href="#meadow" x="256"/>
+    <use href="#meadow" x="320"/>
+    <use href="#meadow" x="384"/>
+    <use href="#meadow" x="448"/>
+  </g>
+  <use href="#crest" transform="translate(254 335) scale(.86 1.03)"/>
+  <path d="M30 447Q128 433 205 451T482 447M0 491H512" fill="none" stroke="#803f2a" opacity=".67" stroke-width="7"/>
+  <path d="M18 453Q128 439 205 457T488 453" fill="none" stroke="#ffdf93" stroke-width="4"/>
+  <path d="M8 0C15 138 9 330 7 477M506 0Q498 260 505 477" fill="none" stroke="#f1bd68" opacity=".75" stroke-width="2"/>
+  <path d="M174 0Q179 213 156 464M332 0Q309 205 321 466" fill="none" stroke="#99602d" opacity=".28" stroke-width="2"/>
+</svg>

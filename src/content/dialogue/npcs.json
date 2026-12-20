@@ -1,0 +1,218 @@
+[
+  {
+    "id": "ferrin",
+    "displayName": "Ferrin",
+    "title": "Keeper of Channels",
+    "role": "Water listener and stone-channel tender",
+    "visualTheme": "waterkeeper",
+    "signatureItem": "Iris reed staff",
+    "keepsake": "A brass gate key polished by river silt",
+    "biography": "Ferrin grew up mapping dry cisterns and listening for buried streams. They believe every broken waterway still remembers its path.",
+    "regionId": "sunken_garden",
+    "accent": "#ffd18f",
+    "position": [17, 0, -9],
+    "dialoguePools": {
+      "blighted": [
+        "I used to hear Juniper singing through that gate. I still sing my part, just in case.",
+        "If the water returns, the whole basin will breathe again."
+      ],
+      "awakening": [
+        "You can hear it now, can't you? The stone is beginning to sing under the water.",
+        "Look at those pink petals! All we need now is a little buzz."
+      ],
+      "thriving": [
+        "There go the bees! Gardener, take a message to Juniper. I never stopped singing.",
+        "Heart Grove can feel this from here. Thank you for bringing the color back."
+      ]
+    }
+  },
+  {
+    "id": "ember",
+    "displayName": "Ember",
+    "title": "Songtender of the Meadow",
+    "role": "Caretaker of chimes, burrows, and warm updrafts",
+    "visualTheme": "songtender",
+    "signatureItem": "Ribbon chime sash",
+    "keepsake": "A scorched fox bell that still rings softly",
+    "biography": "Ember stayed in Cinder Meadow after the ash years, tending every charred slope until the wind would trust the place again.",
+    "regionId": "cinder_meadow",
+    "accent": "#ffb56c",
+    "position": [-22.4, 0, -9.5],
+    "dialoguePools": {
+      "blighted": [
+        "Two little sets of paw prints. They both stop at the mist. I’ve kept the supper bell ready.",
+        "Ash looks heavy, but it only needs one hopeful motion to break."
+      ],
+      "awakening": [
+        "Hear that? The field has rhythm again.",
+        "A warm breeze is enough to make the whole slope feel less lonely."
+      ],
+      "thriving": [
+        "One little nose… two! Oh, you’re home! Just in time for supper.",
+        "One of the foxes fell asleep in my basket. I carried it all the way home."
+      ]
+    }
+  },
+  {
+    "id": "lumen",
+    "displayName": "Lumen",
+    "title": "Glowkeeper of the Hollow",
+    "role": "Lantern fungus cultivator and spirit guide",
+    "visualTheme": "glowkeeper",
+    "signatureItem": "Spore lantern cluster",
+    "keepsake": "A mooncap vial filled with sleeping spores",
+    "biography": "Lumen studies the soft light in living things and treats the hollow as a sanctuary where frightened magic can relearn how to shine.",
+    "regionId": "mosslight_hollow",
+    "accent": "#8ff0b2",
+    "position": [-16.8, 0, 17.4],
+    "dialoguePools": {
+      "blighted": [
+        "I read to that little moth every night. I think it knows the story by heart.",
+        "Even the spores are waiting for permission to dance."
+      ],
+      "awakening": [
+        "The lantern fungi have started speaking to each other again.",
+        "A freed spirit makes the whole grove feel taller."
+      ],
+      "thriving": [
+        "Listen! The tree’s telling our little moth a story. Tonight I get to listen, too.",
+        "I left the book open, just in case our little moth wants one more page."
+      ]
+    }
+  },
+  {
+    "id": "tavi",
+    "displayName": "Tavi",
+    "title": "Skyroute Mender",
+    "role": "Keeper of ropes, lift currents, and migrating flocks",
+    "visualTheme": "skyroute",
+    "signatureItem": "Kite-glider harness",
+    "keepsake": "A blue pennant cut from the old ridge sails",
+    "biography": "Tavi was the youngest rigger on Cloudmill Ridge and still talks to the wind like it is an old teammate with unfinished work.",
+    "regionId": "cloudmill_ridge",
+    "accent": "#b0d6ff",
+    "position": [19.3, 0, 17.5],
+    "dialoguePools": {
+      "blighted": [
+        "I used to count the birds from this bridge. Funny… I miss losing count.",
+        "Once the ropes hold, the whole sky path will open."
+      ],
+      "awakening": [
+        "There it is. The first real gust.",
+        "You tied that knot just like my grandad did. Give it a tug. See? Solid!"
+      ],
+      "thriving": [
+        "One, two, three… Oh, I’ve lost count! Isn’t that wonderful?",
+        "See the feather in my goggles? A little thank-you from the flock!"
+      ]
+    }
+  },
+  {
+    "id": "juniper",
+    "displayName": "Juniper",
+    "title": "Festival Gardener",
+    "role": "Caretaker of Heart Grove blossoms and welcome lanterns",
+    "visualTheme": "festival-gardener",
+    "signatureItem": "Bloom basket",
+    "keepsake": "A pressed petal from the last Night Bloom Festival",
+    "biography": "Juniper remembers Heart Grove in its brightest years and keeps preparing the grounds as if the next celebration might begin any minute.",
+    "regionId": "heart_grove",
+    "accent": "#ffb5c6",
+    "position": [-4.5, 0, 1],
+    "dialoguePools": {
+      "blighted": [
+        "I still sing every morning. Sometimes a little bird tries to finish the tune.",
+        "Every restored path sends warmth back to the roots."
+      ],
+      "awakening": [
+        "There, that shimmer around the bark? The grove noticed your work.",
+        "The lantern petals are opening one by one."
+      ],
+      "thriving": [
+        "The festival arch is awake again. Even the air feels lighter.",
+        "Ferrin always sings the last note twice. Once for me, and once for the bees."
+      ]
+    }
+  },
+  {
+    "id": "rowan",
+    "displayName": "Rowan",
+    "title": "Valley Wayfinder",
+    "role": "Path cartographer and route lantern steward",
+    "visualTheme": "wayfinder",
+    "signatureItem": "Compass satchel",
+    "keepsake": "A valley map covered in route notes and thumbprints",
+    "biography": "Rowan knows how every footpath once connected. They see the valley as a conversation between distances rather than a collection of separate places.",
+    "regionId": "heart_grove",
+    "accent": "#a1f1c4",
+    "position": [4.2, 0, -1.4],
+    "dialoguePools": {
+      "blighted": [
+        "I tried to draw the road to Ferrin’s. Look. My pencil came right back to where it started.",
+        "When one region heals, the others stop feeling so far away."
+      ],
+      "awakening": [
+        "The grove has color in it again. That means the valley is answering back.",
+        "I can already picture the paths lighting all the way around the hill."
+      ],
+      "thriving": [
+        "This is the kind of place people return to on purpose.",
+        "My map’s too small again! Here, hold this corner. We’ll need another page."
+      ]
+    }
+  },
+  {
+    "id": "mira",
+    "displayName": "Mira",
+    "title": "Ribbon Archivist",
+    "role": "Keeper of festival ribbons, songs, and seasonal memories",
+    "visualTheme": "ribbon-archivist",
+    "signatureItem": "Ribbon wand and spool",
+    "keepsake": "A ring of wind-stirred celebration ribbons",
+    "biography": "Mira collects objects that remember joy. They treat every banner and ribbon like a note in the valley's memory.",
+    "regionId": "heart_grove",
+    "accent": "#94ddff",
+    "position": [0.5, 0, 4.8],
+    "dialoguePools": {
+      "blighted": [
+        "This ribbon’s for Ember. I tie it here every year. Maybe this year we’ll dance.",
+        "The grove still smells like rain, even now."
+      ],
+      "awakening": [
+        "I knew it. The ribbons are starting to lift on their own again.",
+        "One healed place makes the whole valley feel braver."
+      ],
+      "thriving": [
+        "I tied a ribbon for every friend I missed. Look at them all dancing!",
+        "The breeze is carrying music again. I missed that."
+      ]
+    }
+  },
+  {
+    "id": "sable",
+    "displayName": "Sable",
+    "title": "Portal Warden",
+    "role": "Caretaker of thresholds, bloom arches, and onward journeys",
+    "visualTheme": "portal-warden",
+    "signatureItem": "Archkey stave",
+    "keepsake": "A shard from the first bloom arch ever raised in the grove",
+    "biography": "Sable watches the places where travelers arrive, leave, and return. To them, a healthy valley is one that welcomes movement without losing itself.",
+    "regionId": "heart_grove",
+    "accent": "#ffe38d",
+    "position": [1.8, 0, -4.5],
+    "dialoguePools": {
+      "blighted": [
+        "The old portal arch hasn't bloomed in ages. It only answers to living places.",
+        "Heal something nearby and the festival path may remember itself."
+      ],
+      "awakening": [
+        "The arch is humming. That's new.",
+        "I kept a lantern for every friend. And one more, in case a stranger came."
+      ],
+      "thriving": [
+        "The bloom arch is open. Wander through whenever you're ready.",
+        "I used to count the days between visitors. Tonight I’ve run out of places to hang their lanterns."
+      ]
+    }
+  }
+]

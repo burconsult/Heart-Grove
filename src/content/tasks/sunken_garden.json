@@ -1,0 +1,32 @@
+[
+  {
+    "id": "repair_irrigation",
+    "displayName": "Repair the Iris Gate",
+    "kind": "repair",
+    "regionId": "sunken_garden",
+    "prerequisites": [],
+    "vitalityReward": 30,
+    "description": "Turn the tiles to bring water from the spring into the garden.",
+    "resultDescription": "Spring water is running through the iris gate and into the first bed."
+  },
+  {
+    "id": "plant_lotus_seeds",
+    "displayName": "Plant Lotus Seeds",
+    "kind": "plant",
+    "regionId": "sunken_garden",
+    "prerequisites": ["repair_irrigation"],
+    "vitalityReward": 30,
+    "description": "Take a seed to each glowing patch by the water.",
+    "resultDescription": "Pink flowers float on the water. The bees are still waiting inside their hive."
+  },
+  {
+    "id": "free_pollinators",
+    "displayName": "Sing to the Bees",
+    "kind": "free",
+    "regionId": "sunken_garden",
+    "prerequisites": ["plant_lotus_seeds"],
+    "vitalityReward": 30,
+    "description": "The hive is locked. Sing the bees’ song to open the hatch.",
+    "resultDescription": "Bees are visiting the flowers beside the open hive. The iris gate keeps the beds watered."
+  }
+]

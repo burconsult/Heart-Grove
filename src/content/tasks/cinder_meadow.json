@@ -1,0 +1,32 @@
+[
+  {
+    "id": "clear_ash_beds",
+    "displayName": "Clear the Ash Beds",
+    "kind": "repair",
+    "regionId": "cinder_meadow",
+    "prerequisites": [],
+    "vitalityReward": 30,
+    "description": "Help a green shoot find its way up through the ash.",
+    "resultDescription": "Fresh shoots have broken through the ash around the potting shed."
+  },
+  {
+    "id": "ring_wind_chimes",
+    "displayName": "Ring the Wind Chimes",
+    "kind": "repair",
+    "regionId": "cinder_meadow",
+    "prerequisites": ["clear_ash_beds"],
+    "vitalityReward": 30,
+    "description": "Listen to the wind and play its tune on the chimes.",
+    "resultDescription": "The meadow chimes are ringing above the new growth."
+  },
+  {
+    "id": "guide_foxes_home",
+    "displayName": "Guide the Foxes Home",
+    "kind": "guide",
+    "regionId": "cinder_meadow",
+    "prerequisites": ["ring_wind_chimes"],
+    "vitalityReward": 30,
+    "description": "Light the scent trail to open the pen for two little foxes.",
+    "resultDescription": "The pen stands open. Foxes follow their scent trail home through the barley."
+  }
+]
