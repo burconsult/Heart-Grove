@@ -7,9 +7,9 @@ const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: './tests/smoke',
-  timeout: 90_000,
+  timeout: inCI ? 150_000 : 90_000,
   expect: {
-    timeout: 8_000,
+    timeout: inCI ? 15_000 : 8_000,
   },
   fullyParallel: true,
   // SwiftShader shares the hosted runner's CPU with the game simulation.
@@ -26,7 +26,8 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
-        viewport: { width: 960, height: 640 },
+        // Keep the desktop layout while reducing software rasterization on hosted runners.
+        viewport: inCI ? { width: 832, height: 560 } : { width: 960, height: 640 },
         launchOptions: {
           args: ['--use-angle=swiftshader'],
         },

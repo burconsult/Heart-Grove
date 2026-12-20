@@ -78,8 +78,12 @@ test('the opening waits for player input before narration', async ({ page }) => 
 });
 
 test('a named gardener can walk through a portal from the title screen', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 210_000 : 90_000);
   const importedModels = trackModels(page);
-  await page.addInitScript(() => localStorage.setItem('bloombound-save', JSON.stringify({version: 5, regions: {}, journey: {firstBloomComplete: true}})));
+  await page.addInitScript(() => {
+    localStorage.setItem('bloombound-save', JSON.stringify({version: 5, regions: {}, journey: {firstBloomComplete: true}}));
+    localStorage.setItem('bloombound-settings', JSON.stringify({quality: 'economy'}));
+  });
   await openGame(page, '/');
   await page.getByRole('button', { name: /Customize gardener/ }).click();
   await page.getByLabel('Gardener name').fill('Marlow');
@@ -94,7 +98,7 @@ test('a named gardener can walk through a portal from the title screen', async (
   await page.keyboard.down('w');
   await page.keyboard.down('d');
   try {
-    await expect(page.locator('.hud-prompt')).toContainText('Enter Mosslight Hollow', { timeout: 30_000 });
+    await expect(page.locator('.hud-prompt')).toContainText('Enter Mosslight Hollow', { timeout: process.env.CI ? 90_000 : 30_000 });
   } finally {
     await page.keyboard.up('d');
     await page.keyboard.up('w');
@@ -102,8 +106,8 @@ test('a named gardener can walk through a portal from the title screen', async (
   await page.keyboard.press('e');
   // On software WebGL the first draw can outlast a normal UI assertion.
   // Wait for the region and confirm the crossing releases the controls.
-  await expect(page.locator('.hud-region')).toHaveText('Mosslight Hollow', { timeout: 25_000 });
-  await expect(page.locator('.portal-passage')).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.locator('.hud-region')).toHaveText('Mosslight Hollow', { timeout: process.env.CI ? 45_000 : 25_000 });
+  await expect(page.locator('.portal-passage')).toHaveCount(0, { timeout: process.env.CI ? 35_000 : 20_000 });
   await expect(page.locator('.hud-actions .garden-walk')).toBeEnabled();
   expect(importedModels).toEqual([]);
 });
@@ -137,7 +141,7 @@ test('a new gardener can walk up the lantern path, kindle the wick, and resume t
   await expect(page.locator('.garden-shot')).toHaveCount(0);
   await page.keyboard.down('w');
   try {
-    await expect(page.locator('.hud-prompt')).toContainText('Kindle the path lantern', { timeout: 30_000 });
+    await expect(page.locator('.hud-prompt')).toContainText('Kindle the path lantern', { timeout: process.env.CI ? 90_000 : 30_000 });
   } finally {
     await page.keyboard.up('w');
   }

@@ -7,14 +7,18 @@ const regions = Object.fromEntries(['sunken_garden', 'cinder_meadow', 'mosslight
   const tasks = JSON.parse(readFileSync(new URL(`../../src/content/tasks/${id}.json`, import.meta.url), 'utf8'));
   return [id, { vitality: 100, completedTasks: tasks.map((task: {id: string}) => task.id) }];
 }));
-const walking = { timeout: 60_000 };
+// Movement advances by at most 50 ms per rendered frame. SwiftShader can
+// need much longer than the real-time score to complete the escort.
+const inCI = Boolean(process.env.CI);
+const walking = { timeout: inCI ? 120_000 : 60_000 };
+const reply = { timeout: inCI ? 45_000 : 20_000 };
 async function festival(page: Page, milestone: string, quiet = false) {
   await page.addInitScript(({ regions, milestone, quiet }) => {
     if (localStorage.getItem('bloombound-save')) return;
     localStorage.setItem('bloombound-save', JSON.stringify({ version: 6, regions,
       journey: { groveMilestone: milestone, firstBloomComplete: true },
       collectibles: { collectedCharmIds: ['first-charm'], lifetimeBloomCharms: 1, unspentBloomCharms: 1 } }));
-    localStorage.setItem('bloombound-settings', JSON.stringify({ quality: 'low', reducedMotion: quiet, muted: quiet, subtitles: !quiet }));
+    localStorage.setItem('bloombound-settings', JSON.stringify({ quality: 'economy', reducedMotion: quiet, muted: quiet, subtitles: !quiet }));
   }, { regions, milestone, quiet });
   await openGame(page, '/?portal=true&ref=https%3A%2F%2Fexample.invalid');
   await page.getByRole('button', { name: 'Continue journey' }).click();
@@ -25,7 +29,7 @@ async function shot(page: Page, name: string) {
 const milestone = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('bloombound-save')!).journey.groveMilestone);
 
 test('festival finale: waltz, gardener, walk, Stay, Exit, credits, title and Continue', async ({ page }) => {
-  test.setTimeout(200_000);
+  test.setTimeout(inCI ? 420_000 : 200_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', msg => { if (/Shader Error|WebGLProgram/.test(msg.text())) errors.push(msg.text()); });
@@ -58,6 +62,7 @@ test('festival finale: waltz, gardener, walk, Stay, Exit, credits, title and Con
   await expect(page.locator('#app')).toHaveClass(/first-dance/);
   await page.waitForTimeout(4200);
   await shot(page, '01-waltz');
+  await expect(page.locator('#app')).not.toHaveClass(/first-dance/, walking);
   await expect(answer).toHaveText('Carry the light', walking);
   await expect(answer).toBeVisible(walking);
   expect(await milestone(page)).toBe('celebrated');
@@ -69,7 +74,7 @@ test('festival finale: waltz, gardener, walk, Stay, Exit, credits, title and Con
   await expect(line).toBeVisible();
   await page.waitForTimeout(1600);
   await shot(page, '03-gardener');
-  await expect(page.locator('#app')).toHaveClass(/festival-walk/, {timeout: 20000});
+  await expect(page.locator('#app')).toHaveClass(/festival-walk/, reply);
   await page.waitForTimeout(1200);
   await expect(page.locator('.hud-objective-title')).toHaveText('Return to the Bloom Arch');
   await shot(page, '04-walk');
@@ -111,7 +116,7 @@ test('festival finale: waltz, gardener, walk, Stay, Exit, credits, title and Con
 });
 
 test('interrupted waltz can finish via Sable; reload during the walk preserves the ending', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(inCI ? 360_000 : 180_000);
   const voices: string[] = [];
   page.on('request', r => { if (r.url().includes('/voices/')) voices.push(r.url()); });
   await festival(page, 'gardens', true);
@@ -130,7 +135,7 @@ test('interrupted waltz can finish via Sable; reload during the walk preserves t
   await page.locator('.grove-answer').click();
   await expect(page.locator('.gardener-reply')).toBeVisible();
   await expect(page.locator('.dialogue-panel')).toBeHidden();
-  await expect(page.locator('.festival-walk')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('.festival-walk')).toBeVisible(reply);
   await page.keyboard.press('f');
   await expect(page.locator('.festival-walk')).toHaveCount(0);
   await page.reload();
@@ -150,7 +155,7 @@ test('interrupted waltz can finish via Sable; reload during the walk preserves t
 test.describe('touch', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 740 } });
   test('old completed save can replay the finale and let credits finish without a redirect', async ({ page }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(inCI ? 360_000 : 180_000);
     await festival(page, 'farewell', true);
     await expect(page.locator('.hud-objective-title')).toHaveText('Stay for the festival');
     await page.locator('.hud-help-toggle').tap();
@@ -159,9 +164,9 @@ test.describe('touch', () => {
     await expect(prompt).toContainText('Dance together', walking);
     await prompt.tap();
     await expect(page.locator('.first-dance')).toBeVisible();
-    await expect(page.locator('.gardener-reply')).toBeVisible({ timeout: 30000 });
+    await expect(page.locator('.gardener-reply')).toBeVisible({ timeout: inCI ? 45_000 : 30_000 });
     await expect(page.locator('.dialogue-panel')).toBeHidden();
-    await expect(page.locator('.festival-walk')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('.festival-walk')).toBeVisible(reply);
     const exit = page.getByRole('button', { name: 'Exit', exact: true });
     await expect(exit).toBeVisible(walking);
     await page.waitForTimeout(500);
