@@ -1,6 +1,6 @@
 # Heart Grove
 
-[How to play](#controls) · [Run locally](#run) · [About & credits](./docs/credits.md)
+[Play Heart Grove](https://heartgrove.vercel.app/) · [How to play](#controls) · [Run locally](#run) · [About & credits](./docs/credits.md)
 
 ![The gardener follows lanterns to the flowering Heart Tree](./public/ui/heart-grove-share.jpg)
 
@@ -184,7 +184,7 @@ and 2 MiB JavaScript. See [release readiness](docs/release-readiness.md) and
 
 ## Analytics And Public Stats
 
-The standalone game runs without analytics or public counters on localhost. The project includes [Vercel Web Analytics](https://vercel.com/docs/analytics) for dashboard-level page views and custom gameplay events. The optional in-game public counter uses a small `/api/stats` serverless endpoint backed by [Upstash Redis on Vercel](https://vercel.com/marketplace/upstash) so the client does not ship database SDKs or secrets.
+The standalone game runs without analytics or public counters on localhost. The project includes [Vercel Web Analytics](https://vercel.com/docs/analytics) for page views and visitors on the game and credits pages. The optional in-game public counter uses a small `/api/stats` serverless endpoint backed by [Upstash Redis on Vercel](https://vercel.com/marketplace/upstash) so the client does not ship database SDKs or secrets.
 
 Set either of these Vercel environment variable pairs to enable public counters. The Upstash Redis Marketplace may provide the `KV_*` names, while direct Upstash projects commonly provide the `UPSTASH_*` names:
 
@@ -197,7 +197,9 @@ KV_REST_API_TOKEN="..."
 BLOOMBOUND_STATS_SALT="optional-stable-secret"
 ```
 
-Vercel Web Analytics records views of the game and credits, a `visit` when the game starts, and `game_complete` on the twelfth repair. The optional public counters are enabled at build time only when a URL and token are configured. Without them the game skips the counter request, stores no counter identifier and keeps the stats line hidden. The endpoint then returns `{ "available": false }`.
+By default the game sends only standard Web Analytics page views. On a Pro or Enterprise project, set `VITE_HEART_GROVE_EVENTS=true` at build time to enable two [custom events](https://vercel.com/docs/analytics/custom-events). The game sends `visit` at startup and `game_complete` on the twelfth repair.
+
+The optional public counters are enabled at build time only when a URL and token are configured. Without them the game skips the counter request, stores no counter identifier and keeps the stats line hidden. The endpoint then returns `{ "available": false }`.
 
 ## Human Review
 

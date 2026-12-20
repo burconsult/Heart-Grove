@@ -55,10 +55,13 @@ export class GameAnalytics {
 
   private async record(event: StatsEvent): Promise<PublicStats | null> {
     if (isLocalHost()) return null;
-    try {
-      track(event);
-    } catch {
-      // Analytics may be unavailable; the visit does not depend on it.
+    // Standard page views work on every plan. Custom events require Pro or Enterprise.
+    if (import.meta.env.VITE_HEART_GROVE_EVENTS === 'true') {
+      try {
+        track(event);
+      } catch {
+        // A blocked analytics script must not interfere with play or optional counters.
+      }
     }
     if (!shouldUsePublicStatsApi()) {
       return null;

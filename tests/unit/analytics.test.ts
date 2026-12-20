@@ -15,11 +15,13 @@ function openSite(hostname: string) {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
 it.each(['127.0.0.1', 'localhost', '[::1]'])('keeps local play offline at %s', async host => {
+  vi.stubEnv('VITE_HEART_GROVE_EVENTS', 'true');
   const { game, request, storage } = openSite(host);
   await game.recordVisit();
   await game.recordGameComplete();
@@ -29,7 +31,19 @@ it.each(['127.0.0.1', 'localhost', '[::1]'])('keeps local play offline at %s', a
   expect(storage.getItem).not.toHaveBeenCalled();
 });
 
-it('registers page views and anonymous game milestones without enabling a counter', async () => {
+it.each([undefined, 'false'])('keeps standard page views without paid events when configured with %s', async value => {
+  vi.stubEnv('VITE_HEART_GROVE_EVENTS', value);
+  const { game, request, storage } = openSite('grove.example');
+  expect(inject).toHaveBeenCalledOnce();
+  await game.recordVisit();
+  await game.recordGameComplete();
+  expect(track).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+  expect(storage.setItem).not.toHaveBeenCalled();
+});
+
+it('registers game milestones only on an opted-in deployment', async () => {
+  vi.stubEnv('VITE_HEART_GROVE_EVENTS', 'true');
   const { game, request, storage } = openSite('grove.example');
   expect(inject).toHaveBeenCalledOnce();
   await game.recordVisit();
