@@ -53,6 +53,15 @@ To check the whole route in a fresh Chromium window, leave the preview running a
    - Reload the page and confirm the save restores your progress.
    - In a disposable profile, start a new journey and confirm the world returns to the initial state.
 
+## Character motion
+
+- Start in Heart Grove with full motion. Stop near Rowan while he studies the map, turn away during his greeting and return. Watch the hand and compass as he changes his pose.
+- In Sunken Garden, greet a hummingbird and stay still for two seconds. Check that its bill reaches the flower in the gardener’s hand. Repeat and take a single step away. The bird should return to its route and the flower should stay gone.
+- Walk onto the Cloudmill Ridge bridge, then turn and sprint back. Listen for the change from stone to wood at the first plank. Look for the trailing foot to come under the gardener when she stops. Check the cloak, journal and flower stems from behind.
+- Collect a Bloom Charm and jump twice. The gardener should finish the turn before landing. With reduced motion, the same jump should cover the same ground without a spin or loose petals.
+- Watch the second turn of the festival dance on a narrow screen. Look for both faces and their joined hands. Try reduced motion and check for a steady view. During the farewell, the gardener should raise a hand to her ear on “Listen”.
+- For automated coverage, run `npm test -- gardener-motion travelling-costume face-articulation keeper-acting wildlife-movement camera-obstacles waltz`.
+
 ## At the Bloom Arch
 
 After the waltz, follow the gardener to Sable under the Heart Tree. Choose **Carry the light** to hear her thank the whole gathering. She follows the lantern path back to the Bloom Arch where the journey began. Steering interrupts a walk. **Walk there** or **F** brings you back to the current objective.

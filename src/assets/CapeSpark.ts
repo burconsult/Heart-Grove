@@ -8,9 +8,9 @@ import {
 export function createCapeSpark(garment: BufferGeometry, stitch: number) {
   const position = garment.getAttribute('position');
   const uv = garment.getAttribute('uv');
-  const pin = new Vector3().fromBufferAttribute(position, stitch);
+  const normal = garment.getAttribute('normal');
+  const outward = new Vector3();
   const u = uv.getX(stitch), v = uv.getY(stitch);
-  const loose = garment.getAttribute('looseCloth').getX(stitch);
   const wick = { value: new Vector3() }, time = { value: 0 }, flight = { value: 1 };
   const heat = { value: 0 }, motion = { value: 1 }, breath = { value: 0 };
   const vertices: number[] = [], indices: number[] = [];
@@ -97,7 +97,7 @@ export function createCapeSpark(garment: BufferGeometry, stitch: number) {
       flourish = 0;
     },
     brighten() { flourish = 1; },
-    update(dt: number, elapsed: number, stride: number, reduced: boolean) {
+    update(dt: number, elapsed: number, reduced: boolean) {
       if (!seed.visible) return;
       age = reduced ? 4 : age + dt;
       flight.value = Math.min(2, age/1.26);
@@ -107,11 +107,9 @@ export function createCapeSpark(garment: BufferGeometry, stitch: number) {
       flourish *= Math.exp(-dt*2);
       const catchLight = Math.exp(-(((age-1.28)/.36)**2));
       breath.value = reduced ? .32 : .26+.17*Math.sin(elapsed*2.8)+catchLight+flourish;
-      // Same displacement as the pinned centre stitch in the wool shader.
-      const gust = Math.sin(elapsed*1.1+v*2);
-      const ripple = Math.sin(u*6.8+v*3.3-elapsed*2.4);
-      seed.position.set(pin.x-loose*(gust*.048+.24*stride), pin.y+loose*(.036*gust+.135*stride),
-        pin.z-.018+loose*(ripple*(.032+.066*stride)-.205*stride));
+      // Read the actual moving stitch after shoulder, swing and satchel contact.
+      seed.position.fromBufferAttribute(position,stitch)
+        .addScaledVector(outward.fromBufferAttribute(normal,stitch),.014);
     },
   };
 }

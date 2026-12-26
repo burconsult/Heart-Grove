@@ -3,7 +3,8 @@ import { openGame } from './game';
 
 const MiB = 1024 ** 2;
 const optional = /^\/(high\/|assets\/HighArt-)/;
-const hubArt = ['hub-floor', 'hub-vista', 'leaves', 'shale', 'silk', 'twill'].map(name => `/high/${name}.webp`);
+// The canopy mask is procedural. Only water reflections need the painted leaf plate.
+const hubArt = ['hub-floor', 'hub-vista', 'shale', 'silk', 'twill'].map(name => `/high/${name}.webp`);
 
 // Cold browser context against the production preview. Count decoded HTTP
 // bodies (not image pixels, transfer compression, or every file in dist).
@@ -125,7 +126,7 @@ test('a pocket gate only streams its own High art; a broken plate stays playable
   await expect(page.locator('.hud-region')).toHaveText('Sunken Garden',{timeout:40_000});
   await expect(page.locator('.portal-passage')).toHaveCount(0,{timeout:30_000});
   expect(downloads.filter(d => d.endsWith('.webp')).sort()).toEqual([...hubArt,
-    '/high/sunken_garden-vista.webp','/high/sunken_garden-floor.webp','/high/riverbed.webp','/high/ripple.webp'].sort());
+    '/high/sunken_garden-vista.webp','/high/sunken_garden-floor.webp','/high/leaves.webp','/high/riverbed.webp','/high/ripple.webp'].sort());
   await page.locator('.hud-help-toggle').click();
   await page.getByRole('button',{name:'Settings',exact:true}).click();
   await quality.selectOption('auto');

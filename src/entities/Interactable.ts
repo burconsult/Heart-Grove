@@ -7,6 +7,9 @@ import type { WorldState } from '../world/WorldState';
 import type { GameSceneId } from '../render/regions/types';
 
 export interface InteractionContext {
+  /** Live visitor position for a creature turning to meet an offered hand. */
+  visitor?: Readonly<Vector3>;
+  offeredFlower?(): Readonly<Vector3> | null;
   world: WorldState;
   bloom: BloomReactionSystem;
   audio: AudioManager;

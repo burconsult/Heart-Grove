@@ -86,6 +86,10 @@ export function woodlandLeg(
     bindLower = Math.atan2(dz, lowerLength);
   return {
     root: thigh,
+    /** Maximum rise of the shoulder or haunch that still reaches the paw. */
+    reach(stride: number, lift: number) {
+      return Math.sqrt(Math.max(0, (a + b - .0015) ** 2 - (ankleZ + stride) ** 2)) - hip + lift;
+    },
     pose(stride: number, lift: number, heave: number) {
       const z = ankleZ + stride,
         down = hip + heave - lift;
@@ -102,11 +106,16 @@ export function woodlandLeg(
 }
 
 /** A four-beat walk changes to a diagonal trot when the animal moves quickly. */
-export function footfall(phase: number, travel: number, lift: number) {
+export function footfall(phase: number, travel: number, lift: number, stance = .6, target = { z: 0, y: 0 }) {
   const f = phase - Math.floor(phase);
-  const stance = 0.6;
-  if (f < stance) return { z: (0.5 - f / stance) * travel, y: 0 };
-  const t = (f - stance) / (1 - stance);
-  // Ease into the ground without a sudden change in toe height.
-  return { z: (MathUtils.smootherstep(t, 0, 1) - 0.5) * travel, y: Math.sin(t * Math.PI) ** 2 * lift };
+  if (f < stance) {
+    target.z = (.5 - f / stance)*travel;
+    target.y = 0;
+  } else {
+    const t = (f - stance) / (1 - stance);
+    const throwBack = t*(1-t)*(1-2*t)*(1-stance)/stance;
+    target.z = (t*t*(3-2*t) - .5 - throwBack)*travel;
+    target.y = Math.sin(t*Math.PI) ** 2 * lift;
+  }
+  return target;
 }

@@ -50,11 +50,12 @@ const weather = {
   },
 };
 
-/** Translucent banks stay anchored to each restoration site. The fibers drift through them
- * as the local opacity recedes behind the returning light. All banks share a single draw. */
+/** Low and Economy draw the site fog with one group of translucent wisps.
+ * Full detail uses the same restoration fronts in GardenAir. Keep mesh.visible
+ * for the story clock, including while switching quality during a repair. */
 export function createGardenMist(id: GameSceneId, growth: GardenRestoration, clock: { value: number }) {
   const mood = weather[id];
-  const count = 30;
+  const count = 18;
   const geometry = new PlaneGeometry(1, 1);
   const profiles = new Float32Array(count * 2);
   const material = new ShaderMaterial({
@@ -66,7 +67,7 @@ export function createGardenMist(id: GameSceneId, growth: GardenRestoration, clo
       rise: { value: mood.rise },
       shade: { value: new Color(mood.shade) },
       light: { value: new Color(mood.light) },
-      density: { value: mood.opacity * 1.34 },
+      density: { value: mood.opacity * .94 },
     },
     vertexShader: `attribute vec2 mistProfile;
       uniform vec3 fronts[3]; uniform float windTime, rise;
@@ -122,7 +123,7 @@ export function createGardenMist(id: GameSceneId, growth: GardenRestoration, clo
       );
       dummy.scale.set(
         mood.width * (1.14 + random() * 1.08),
-        mood.height * (.86 + random()*.83),
+        mood.height * (1.06 + random()*.97),
         1,
       );
       dummy.updateMatrix();
@@ -139,7 +140,7 @@ export function createGardenMist(id: GameSceneId, growth: GardenRestoration, clo
     mesh,
     place,
     setDetail(low: boolean) {
-      mesh.count = low ? 18 : count;
+      material.visible = low;
     },
     dispose() {
       mesh.removeFromParent();

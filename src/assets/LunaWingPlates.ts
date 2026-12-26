@@ -1,4 +1,5 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial, Shape, ShapeGeometry, SRGBColorSpace, TextureLoader, Vector2, type Texture } from 'three';
+import { moonSilk } from './MoonSilk';
 import sheet from './art/luna-wings.svg?raw';
 
 const plateWidth = 540;
@@ -89,6 +90,7 @@ export function createLunaWings() {
     // One immutable print serves every moth in every garden.
     wingTexture = new TextureLoader().load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sheet));
     wingTexture.colorSpace = SRGBColorSpace;
+    wingTexture.anisotropy = 4;
   }
   const silk = new MeshStandardMaterial({
     color: wingTexture ? '#ffffff' : '#b8d99e',
@@ -98,8 +100,10 @@ export function createLunaWings() {
     emissive: '#a4d2a7',
     emissiveIntensity: 0.1,
   });
+  silk.onBeforeCompile = moonSilk;
   return [-1, 1].map(side => lobes.map(({ outline, hingeY, depth, name }) => {
     const wing = new Mesh(curvedLobe(outline, hingeY, depth, side), silk);
+    wing.receiveShadow = true;
     wing.name = `${side < 0 ? 'Left' : 'Right'} luna ${name}`;
     return wing;
   }));

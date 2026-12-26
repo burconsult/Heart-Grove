@@ -1,6 +1,8 @@
+import { friendCover } from '../../src/render/FriendSightline';
 import { treeSightline } from '../../src/render/TreeSightline';
-import { BoxGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { BoxGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Vector3, Vector4 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { waltzStep } from '../../src/content/waltzSteps';
 import { CameraRig } from '../../src/player/CameraRig';
 import { registerLoadedCameraObstacle } from '../../src/player/CameraObstacles';
 
@@ -83,6 +85,41 @@ describe('third-person camera clearance', () => {
     expect(camera.position.distanceTo(stable)).toBeLessThan(.02);
   });
 
+  it.each([390 / 844, 16 / 9])('holds both faces through the waltz and keeps the quiet shot still at %f', aspect => {
+    const camera = new PerspectiveCamera(62, aspect);
+    const rig = new CameraRig(camera);
+    const start = waltzStep(0,'juniper');
+    const juniper = new Vector3(start.x, 0, start.z);
+    const visitor = new Vector3(-start.x, 1.1, -start.z);
+    for (const quiet of [false,true]) {
+      rig.arrive(visitor, 0);
+      rig.frameFirstDance(visitor, juniper, 0, [], quiet);
+      const initial = camera.position.clone();
+      const last = initial.clone();
+      let edge = 0, height = 0, separation = 0, travel = 0;
+      for (let frame=1; frame<960; frame++) {
+        const t = frame / 60;
+        rig.frameFirstDance(visitor, juniper, t, [], quiet);
+        camera.updateMatrixWorld();
+        if (quiet) expect(camera.position.distanceTo(initial)).toBe(0);
+        travel = Math.max(travel, camera.position.distanceTo(last));
+        last.copy(camera.position);
+        const faces = (['juniper','gardener'] as const).map(role => {
+          const mark = waltzStep(t, role, quiet);
+          const eye = new Vector3(mark.x, 1.61, mark.z).project(camera);
+          edge = Math.max(edge, Math.abs(eye.x));
+          height = Math.max(height, Math.abs(eye.y));
+          return eye;
+        });
+        if (t > 11 && t < 11.75) separation = Math.max(separation, Math.abs(faces[0].x - faces[1].x));
+      }
+      expect(travel).toBeLessThan(.091);
+      expect(edge).toBeLessThan(.82);
+      expect(height).toBeLessThan(.85);
+      expect(separation).toBeGreaterThan(aspect > 1 ? .28 : .6);
+    }
+  });
+
   it.each([390 / 844, 16 / 9])('shows the full mill turning at aspect ratio %f until the player zooms', aspect => {
     const camera = new PerspectiveCamera(62, aspect);
     const rig = new CameraRig(camera);
@@ -160,6 +197,35 @@ describe('third-person camera clearance', () => {
     const manualYaw = rig.yaw;
     rig.update(visitor, .1);
     expect(rig.yaw).toBe(manualYaw);
+  });
+
+  it.each([16 / 9, 390 / 844])('lets us see the hand and the animal at aspect %f, then releases the shot', (aspect) => {
+    const camera = new PerspectiveCamera(62, aspect);
+    const rig = new CameraRig(camera);
+    const gardener = new Vector3(0, 1.1, 0);
+    const friend = new Vector3(0, .25, -1.47);
+    rig.arrive(gardener, Math.PI);
+    const original = camera.position.distanceTo(gardener);
+    rig.setFocus(friend, .52, true);
+    rig.greet(gardener, friend);
+    for (let i = 0; i < 72; i++) rig.update(gardener, 1/60);
+    camera.updateMatrixWorld();
+    const bloom = new Vector3(-.26, .78, -.68).project(camera);
+    const face = new Vector3(0, 1.51, -.22).project(camera);
+    const nose = new Vector3(0, .63, -1.17).project(camera);
+    for (const mark of [bloom, face, nose]) {
+      expect(Math.abs(mark.x)).toBeLessThan(.88);
+      expect(Math.abs(mark.y)).toBeLessThan(.85);
+    }
+    expect(camera.position.x).toBeLessThan(-1);
+    expect(Math.abs(bloom.x - face.x)).toBeGreaterThan(.13);
+    expect(camera.position.distanceTo(gardener)).toBeLessThan(original - .45);
+    rig.applyLook({ x: 14, y: 0 });
+    const manual = rig.yaw;
+    rig.setFocus(null);
+    for (let i = 0; i < 60; i++) rig.update(gardener, 1/60);
+    expect(rig.yaw).toBe(manual);
+    expect(camera.position.distanceTo(gardener)).toBeCloseTo(original, 1);
   });
 
   it('keeps a speaker above phone captions and changes shoulders for a tree', () => {
@@ -284,4 +350,45 @@ it.each([1.6, 390 / 844])('leaves room beside the gardener for the gate at aspec
   rig.faceSite(at, door);
   for (let i = 0; i < 150; i++) rig.update(at, 1/60);
   expect(Math.abs(rig.yaw - towards)).toBeLessThan(.01);
+});
+
+it.each([.43, .64, .95, 1.2])('lifts the walking lens above the gardener when backed against a wall at %fm', z => {
+  const scene = new Scene();
+  const wall = new Mesh(new BoxGeometry(6, 4, .16), new MeshBasicMaterial());
+  wall.position.set(0, 2, z);
+  scene.add(wall);
+  const camera = new PerspectiveCamera(62, 1.7);
+  const rig = new CameraRig(camera);
+  rig.setScene(scene);
+  const at = new Vector3(0, 1.1, 0);
+  rig.arrive(at, Math.PI);
+  expect(camera.position.z).toBeLessThan(z - .08);
+  const head = new Vector3(0, 1.68, 0);
+  const verify = () => {
+    expect(camera.position.distanceTo(head)).toBeGreaterThan(.68);
+    expect(camera.getWorldDirection(new Vector3()).z).toBeLessThan(-.82);
+  };
+  verify();
+  wall.visible = false;
+  for (let i = 0; i < 60; i++) {
+    rig.update(at, 1/60);
+    verify();
+  }
+  expect(camera.position.z).toBeGreaterThan(5);
+});
+
+it('clears a bystander at the walking lens while retaining portraits and overhead views', () => {
+  const friend = new Vector3(1,0,5);
+  const focus = new Vector4(1,1.1,0,1.18);
+  const eye = new Vector3(1,1.7,5.15);
+  expect(friendCover(eye,focus,friend,1)).toBe(0);
+  expect(friendCover(eye,undefined,friend,1)).toBe(1);
+  expect(friendCover(eye,focus.clone().setZ(5),friend,1)).toBe(1);
+  expect(friendCover(new Vector3(1,2.32,7),focus,friend,1)).toBe(0);
+  expect(friendCover(new Vector3(3,2.32,7),focus,friend,1)).toBe(1);
+  const heights = [2,2.7,2.94,3.15,3.5].map(h=>friendCover(eye.setY(h),focus,friend,1));
+  expect(heights).toEqual([...heights].sort());
+  expect(heights[2]).toBeGreaterThan(0);
+  expect(heights[2]).toBeLessThan(1);
+  expect(heights[4]).toBe(1);
 });

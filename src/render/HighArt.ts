@@ -1,5 +1,7 @@
 import { InstancedMesh, Material, Mesh, RepeatWrapping, Texture, type Scene } from 'three';
-import { PondMirror, rootContacts, unfurl } from './HighBanks';
+import { rootContacts, unfurl } from './HighBanks';
+import { PondMirror } from './WaterMirror';
+import { waterSun } from './WaterOptics';
 import type { GameSceneId } from './regions/types';
 import { finishShader, plates, type Finish } from './HighFinishes';
 
@@ -41,17 +43,23 @@ interface Clock { value: number }
 // Reuse uniform objects, not a closure over a former scene or texture. Preserve
 // the underlying animation/season callbacks, material identity and disposal hooks.
 const bindings = new WeakMap<Material, { slots: Slots; enabled: boolean; clock?: Clock }>();
-function bind(material: Material, finish: Finish, textures: Texture[], clock: Clock, contact?: Texture, reflection?: Texture) {
+function bind(material: Material, finish: Finish, textures: Texture[], clock: Clock, contact?: Texture, reflection?: PondMirror) {
   let state = bindings.get(material);
   if (!state) {
     const key = material.customProgramCacheKey();
+    // The raised waterworks have no footstep pass to supply sunlight.
+    if (finish === 'spring' && !reflection) waterSun(material);
     const base = material.onBeforeCompile;
     const binding = { slots: {} as Slots, enabled: false, clock: undefined as Clock | undefined };
     for (const plate of plates[finish]) binding.slots['hg_' + plate] = {value: null};
     binding.slots.hg_clock = { get value() { return binding.clock?.value ?? 0; } };
     if (contact) binding.slots.hg_contact = {value: null};
-    if (reflection) binding.slots.hg_mirror = {value: null};
-    material.customProgramCacheKey = () => binding.enabled ? `${key}:illuminated:${finish}` : key;
+    if (reflection) {
+      binding.slots.hg_mirror = {value: null};
+      binding.slots.hg_plane = {value: 0};
+    }
+    const illuminated = `${key}:illuminated:${finish}${reflection ? ':plane' : ''}`;
+    material.customProgramCacheKey = () => binding.enabled ? illuminated : key;
     material.onBeforeCompile = function(shader, renderer) {
       base.call(this, shader, renderer);
       Object.assign(shader.uniforms, binding.slots);
@@ -64,7 +72,10 @@ function bind(material: Material, finish: Finish, textures: Texture[], clock: Cl
   plates[finish].forEach((name, i) => { live.slots['hg_' + name].value = textures[i]; });
   live.clock = clock;
   if (contact) live.slots.hg_contact.value = contact;
-  if (reflection) live.slots.hg_mirror.value = reflection;
+  if (reflection) {
+    live.slots.hg_mirror.value = reflection.texture;
+    live.slots.hg_plane.value = reflection.height;
+  }
   live.enabled = true;
   material.needsUpdate = true;
   return () => {
@@ -107,9 +118,8 @@ export class HighArt {
         void Promise.all(assets).then(textures => {
           if (epoch !== this.epoch) return;
           const contact = finish === 'pond' || finish === 'floor' ? this.contact ??= rootContacts(scene) : undefined;
-          if (finish === 'pond') this.mirror = new PondMirror(scene,object);
-          this.unbind.push(bind(material, finish, textures, scene.userData.canopyClock, contact,
-            finish === 'pond' ? this.mirror?.texture : undefined));
+          const mirror = object.userData.reflectionPlane ? this.mirror ??= new PondMirror(scene, object) : undefined;
+          this.unbind.push(bind(material, finish, textures, scene.userData.canopyClock, contact, mirror));
         }, () => { /* A missing plate leaves only dependent surfaces in their base finish. */ });
       }
     });

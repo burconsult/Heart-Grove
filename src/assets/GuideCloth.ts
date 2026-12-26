@@ -33,19 +33,22 @@ export function rigHangingCloth(mesh: Mesh, top: number, length: number, swing: 
   return mesh.morphTargetInfluences!;
 }
 
-/** Turn each foot out from its own ankle. The hips stay under the coat as a heel lifts in the reel. */
+export function restingStride(id: GroveGuideId) {
+  return id === 'mira' || id === 'ember' ? .062 : id === 'sable' ? -.018 : .038;
+}
+
+/** Turn each boot around its own ankle, with separate heel, side, lift and
+ * travel controls. The shin follows the boot. The hip stays inside the coat. */
 export function rigGuideFootwork(mesh: Mesh, id: GroveGuideId): number[] {
-  const partner = id === 'juniper';
   const longHem = coversKnees(id);
   const dancer = id === 'mira' || id === 'ember';
   const spread = dancer ? .05 : .022;
-  const stride = dancer ? .048 : id === 'sable' ? -.032 : .024;
+  const stride = restingStride(id) - .014;
   const turnout = dancer ? .23 : .13;
   const geometry = mesh.geometry;
   const position = geometry.getAttribute('position');
   const normal = geometry.getAttribute('normal');
-  // Only the lead needs three extra directions of travel per shoe.
-  const lifts = Array.from({ length: partner ? 8 : 2 }, () => new Float32Array(position.count * 3));
+  const lifts = Array.from({ length: 8 }, () => new Float32Array(position.count * 3));
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
     const side = x < 0 ? -1 : 1;
@@ -54,18 +57,25 @@ export function rigGuideFootwork(mesh: Mesh, id: GroveGuideId): number[] {
     const dx = x - side * 0.086, dz = z - side * 0.014;
     const lateral = dx * Math.cos(angle) + dz * Math.sin(angle);
     const forward = dz * Math.cos(angle) - dx * Math.sin(angle);
-    position.setXYZ(i, side * (0.086 + spread * lower) + lateral, y,
+    // The neutral sole is sculpted 32 mm above the ground. Lengthen the
+    // shin to meet it, with the original hip and knee silhouettes intact.
+    const sole = 1 - MathUtils.smoothstep(y, .2, longHem ? .39 : .54);
+    position.setXYZ(i, side * (0.086 + spread * lower) + lateral, y - .03 * sole,
       side * (0.014 + stride * lower) + forward);
     const nx = normal.getX(i), nz = normal.getZ(i);
     normal.setXYZ(i, nx * Math.cos(angle) + nz * Math.sin(angle), normal.getY(i), nz * Math.cos(angle) - nx * Math.sin(angle));
     const foot = side < 0 ? 0 : 1;
-    const bend = longHem ? 1 - MathUtils.smoothstep(y, .185, .355) : lower;
-    if (partner) {
-      for (let axis = 0; axis < 3; axis++) lifts[2 + foot * 3 + axis][i * 3 + axis] = bend;
-    }
+    const bend = longHem ? 1 - MathUtils.smoothstep(y, .182, .348) : 1 - MathUtils.smoothstep(y, .21, .642);
+    const pivot = 2 + foot * 3;
+    lifts[pivot][i*3] = bend;
+    lifts[pivot + 1][i*3+1] = bend;
+    lifts[pivot + 2][i*3+2] = bend;
+    // Fold the knee forward during the passing step. The boot itself stays
+    // rigid, with its heel rolling about the ball instead of sliding down.
+    if (!longHem) lifts[pivot + 1][i*3+2] = .86 * Math.sin(Math.PI * bend);
     const lift = lifts[foot];
-    lift[i * 3 + 1] = Math.max(0, 0.145 - forward) * 0.24 * lower;
-    lift[i * 3 + 2] = (y - 0.032) * 0.21 * bend;
+    lift[i * 3 + 1] = Math.max(0, .145 - forward) * .24 * bend;
+    lift[i * 3 + 2] = (y - .032) * .21 * bend;
   }
   geometry.morphTargetsRelative = true;
   geometry.morphAttributes.position = lifts.map(values => new Float32BufferAttribute(values, 3));

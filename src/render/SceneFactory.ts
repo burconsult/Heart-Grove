@@ -9,7 +9,7 @@ import { createMillBothy } from './RidgeBothy';
 import { createPottingBench } from './SunkenPottingBench';
 import { createRidgeMill } from './RidgeMill';
 import { createBirdStation, guideRidgeBird } from './RidgeBirdStation';
-import { createRidgeBridge, ridgeDeck } from './RidgeBridge';
+import { createRidgeBridge, ridgeDeck, ridgeSteps } from './RidgeBridge';
 import { brookFootprints, inRidgeBrook } from './RidgeBrook';
 import { addDeepPoolColliders } from './GardenPond';
 import { createRidgeOutcrops } from './RidgeStone';
@@ -40,15 +40,14 @@ import { createGroveWaygate } from './GroveWaygate';
 import { disposeValleyScene } from './disposeValleyScene';
 import { createGroveWoodland } from './GroveWoodland';
 import { ValleyLandscape, getSunkenWaterLevels, getGardenTaskAge } from './ValleyLandscape';
-import { Sparkles } from '@pmndrs/vanilla/core/Sparkles.js';
+import { gateStars } from './GateStars';
 import { createWoodlandAnimal, type WoodlandSpecies } from '../assets/AnimalFactory';
 import { createHummingbird, createPerchedCrow, type HummingbirdColor } from '../assets/GardenBirds';
 import { BloomCharm } from '../entities/BloomCharm';
 import { NPC } from '../entities/NPC';
 import { AnimalActor } from '../entities/AnimalActor';
 import type { Interactable } from '../entities/Interactable';
-import { createLighting, type LightingRig } from './Lighting';
-import { Palette } from './Materials';
+import { createLighting } from './Lighting';
 import type { WorldState } from '../world/WorldState';
 import type { NpcDefinition, RegionSnapshot } from '../world/types';
 import { applyShadowPolicy } from '../assets/PrefabFactory';
@@ -72,12 +71,7 @@ interface BuiltHeartGrove {
 interface PortalArchRig {
   group: Group;
   surface: Mesh;
-  sparkles: Sparkles;
-}
-
-interface AtmosphereRig {
-  lighting: LightingRig;
-  terrainMaterial: MeshStandardMaterial;
+  sparkles: ReturnType<typeof gateStars>;
 }
 
 const REGION_GUIDES: Record<string, string> = {
@@ -145,6 +139,13 @@ const returnGateOffsets: Record<PortalWorldSceneId, [number, number]> = {
   mosslight_hollow: [2, 14.7], cloudmill_ridge: [0.5, 15],
 };
 
+// Both the visible crossing and its walking surfaces are placed relative
+// to the same bank. Only the former is subsequently moved with the legacy scene.
+function bridgeOrigin(center: Vector3): [number, number, number] {
+  const [x, , z] = REGION_LAYOUTS.cloudmill_ridge.legacyCenter;
+  return [center.x + (15.8 - x) * ACTION_AREA_SCALE, 0, center.z + (22.2 - z) * ACTION_AREA_SCALE];
+}
+
 function mountPortalWorldElevationSurfaces(
   elevationSurfaces: ElevationSurface[],
   sceneId: PortalWorldSceneId,
@@ -172,9 +173,14 @@ function mountPortalWorldElevationSurfaces(
     });
   }
   if (sceneId === 'cloudmill_ridge') {
+    const [bank, , crossing] = bridgeOrigin(center);
     elevationSurfaces.push({
-      kind: 'box', x: center.x + ridgeDeck.centerX, z: center.z + ridgeDeck.centerZ,
+      kind: 'box', x: bank + ridgeDeck.midspan, z: crossing,
       halfX: ridgeDeck.halfX, halfZ: ridgeDeck.halfZ, topY: WALKABLE_PLANE_Y + ridgeDeck.top, footing: 'wood',
+    });
+    for (const step of ridgeSteps) elevationSurfaces.push({
+      kind: 'box', x: bank + step.x, z: crossing,
+      halfX: step.width * .5, halfZ: step.halfDepth, topY: WALKABLE_PLANE_Y + step.y + step.height*.5, footing: 'stone',
     });
   }
   for (const pad of getPortalWorldTaskPads(sceneId)) {
@@ -288,10 +294,7 @@ function createHubSceneRuntime(world: WorldState): SceneRuntime {
     interactables,
     tickers,
     colliders,
-    {
-      lighting,
-      terrainMaterial,
-    },
+    terrainMaterial,
   );
   bundles.set('heart_grove', heart.bundle);
   const woodland = createGroveWoodland(colliders);
@@ -339,7 +342,7 @@ function createHubSceneRuntime(world: WorldState): SceneRuntime {
     );
     interactables.push(collectible);
     scene.add(collectible.object);
-    tickers.push((_dt, _time, camera) => collectible.clearLens(camera.position));
+    tickers.push((_dt, _time, camera) => collectible.clearLens(camera.position, camera.userData.gardenFocus));
   }
 
   const invite = festivalGuests(scene, world, npcs, interactables, colliders);
@@ -520,7 +523,7 @@ function createPortalWorldSceneRuntime(
     );
     interactables.push(collectible);
     scene.add(collectible.object);
-    tickers.push((_dt, _time, camera) => collectible.clearLens(camera.position));
+    tickers.push((_dt, _time, camera) => collectible.clearLens(camera.position, camera.userData.gardenFocus));
   }
 
   const taskSites = world.getTasksForRegion(sceneId).map(task => {
@@ -640,7 +643,7 @@ function mountHubRegionPortals(
     const placement = HUB_PORTAL_PLACEMENTS[sceneId];
     mountPortalForecourt(scene, placement.position, placement.rotation, 0.86);
     const portal = buildPortalArch(color, {
-        targetHeight: 3.08,
+      targetHeight: 3.08,
       sparkleCount: 28,
       sparkleScale: [2.4, 3.25, 2.4],
     });
@@ -679,12 +682,12 @@ function mountHubRegionPortals(
     });
   }
 
-  tickers.push((_delta, elapsed) => {
+  tickers.push(() => {
     portalEntries.forEach((entry) => {
       const stage = world.getRegionStage(entry.sceneId);
       const activation = stage === 'thriving' ? 1.18 : stage === 'awakening' ? 0.82 : 0.52;
       entry.lantern.setStage(stage);
-      animatePortalArch(entry.portal, elapsed, activation);
+      animatePortalArch(entry.portal, activation);
     });
   });
 }
@@ -734,7 +737,7 @@ function mountReturnToHubPortal(
       context.beginSceneTransition('hub');
     },
     update(elapsed) {
-      animatePortalArch(portal, elapsed, 0.94 + Math.sin(elapsed * 1.7) * 0.08);
+      animatePortalArch(portal, 0.94 + (scene.userData.reducedMotion ? 0 : Math.sin(elapsed * 1.7) * 0.08));
     },
   });
 
@@ -1153,7 +1156,7 @@ function mountPortalWorldRoamingFauna(
     const spring = spec.id==='sunken_garden_deer' ? new Vector3(center.x-11.8,.02,center.z+7.49)
       : spec.id==='sunken_garden_fox' ? new Vector3(center.x+4.04,.02,center.z-5.94) : undefined;
     const resident = {actor,visual,spring,visiting:false,wait:0};
-    interactables.push(createWildlifeInteractable(spec, actor.object, () => {actor.greet(); resident.wait=0;}));
+    interactables.push(createWildlifeInteractable(spec, actor.object, visitor => {actor.greet(visitor); resident.wait=0;}));
     return {
       resident, actor,
       path,
@@ -1194,7 +1197,7 @@ function mountPortalWorldRoamingFauna(
 function createWildlifeInteractable(
   spec: {id: string; label: string; toast: string; cue: WildlifeCueId},
   object: Group,
-  greet: () => void,
+  greet: (visitor?: Readonly<Vector3>, flower?: () => Readonly<Vector3> | null) => void,
 ): Interactable {
   return {
     kind: 'animal',
@@ -1203,7 +1206,7 @@ function createWildlifeInteractable(
     isActive: () => object.visible,
     getPrompt: () => object.visible ? `E ${spec.label}` : null,
     interact(context) {
-      greet();
+      greet(context.visitor, context.offeredFlower);
       context.recordCreatureInteraction(spec.id);
       context.audio.playReviewAnimalCue(spec.cue);
       context.hud.setToast(spec.toast);
@@ -1414,7 +1417,7 @@ function mountHubRoamingFauna(
     actor.object.rotation.y = index === 1 ? -1.2 : 0.8;
     actor.object.visible = false;
     scene.add(actor.object);
-    interactables.push(createWildlifeInteractable(spec, actor.object, () => actor.greet()));
+    interactables.push(createWildlifeInteractable(spec, actor.object, visitor => actor.greet(visitor)));
     return { ...spec, actor, path, loopDelay: spec.loopDelay, started: false };
   });
 
@@ -1503,11 +1506,9 @@ function buildHeartGrove(
     (delta: number, elapsed: number, camera: PerspectiveCamera) => void
   >,
   colliders: TraversalCollider[],
-  atmosphere: AtmosphereRig,
+  terrainMaterial: MeshStandardMaterial,
 ): BuiltHeartGrove {
   const center = new Vector3(0, 0, 0);
-  const { lighting, terrainMaterial } = atmosphere;
-  const { heartGlow } = lighting;
 
   pushCircleCollider(colliders, center.x, center.z, 1.68);
 
@@ -1541,10 +1542,10 @@ function buildHeartGrove(
     interact: context => context.visitBloomArch(),
   });
 
-  tickers.push((_delta, elapsed) => {
+  tickers.push(() => {
     bloomArch.surface.visible = open();
-    if (open()) animatePortalArch(bloomArch, elapsed, 1.24);
-    else if (world.getGroveMilestone() === 'trail') animatePortalArch(bloomArch, elapsed, .85);
+    if (open()) animatePortalArch(bloomArch, 1.24);
+    else if (world.getGroveMilestone() === 'trail') animatePortalArch(bloomArch, .85);
     else bloomArch.sparkles.visible = false;
   });
 
@@ -1556,16 +1557,6 @@ function buildHeartGrove(
         terrainMaterial.color.copy(
           new Color('#2f4f35').lerp(new Color('#72945a'), ratio * 0.84),
         );
-        heartGlow.intensity =
-          snapshot.stage === 'blighted'
-            ? 1
-            : snapshot.stage === 'awakening'
-              ? 1.65
-              : 2.35;
-        heartGlow.color.copy(
-          new Color(Palette.heartGlow).lerp(new Color('#fff2b8'), ratio * 0.72),
-        );
-
         setGroupGlow(
           bloomArch.group,
           snapshot.stage === 'thriving' ? 1.25 : 0.45 + ratio * 0.5,
@@ -1708,7 +1699,7 @@ function buildCloudmillRidge(
   const regionGuide = REGION_GUIDES.cloudmill_ridge;
   const landmarks = {
     windmill: expandAroundCenter(center, [20.8, 0, 15.6]),
-    ropeRoute: expandAroundCenter(center, [15.8, 0, 22.2]),
+    ropeRoute: bridgeOrigin(center),
     birds: expandAroundCenter(center, [25.8, 0, 20.8]),
     lookout: expandAroundCenter(center, [25.8, 0, 14.7]),
   };
@@ -1726,7 +1717,7 @@ function buildCloudmillRidge(
   ropeAnchor.add(ropeBridge.group);
   scene.add(ropeAnchor);
   for (const side of [-1, 1]) {
-    pushBoxCollider(colliders, landmarks.ropeRoute[0]+2.22, landmarks.ropeRoute[2]+side*0.69, 2.23, 0.04);
+    pushBoxCollider(colliders, landmarks.ropeRoute[0]+ridgeDeck.midspan, landmarks.ropeRoute[2]+side*0.69, 2.23, 0.04);
   }
 
   const birdsAnchor = new Group();
@@ -1886,27 +1877,15 @@ function buildPortalArch(
   const surface = createPortalSurface(color);
   group.add(surface);
 
-  const sparkles = new Sparkles({
-    count: options.sparkleCount ?? 22,
-    scale: options.sparkleScale ?? [2.2, 3, 2.2],
-    size: 2.5,
-    speed: 0.34,
-    opacity: 0.56,
-    color,
-    noise: [1.3, 1.5, 1.3],
-  });
-  sparkles.position.set(0, 1.72, 0);
-
+  const sparkles = gateStars(color, options.sparkleCount ?? 22, options.sparkleScale ?? [2.2, 3, 2.2]);
   group.add(sparkles);
   return { group, surface, sparkles };
 }
 
 function animatePortalArch(
   portal: PortalArchRig,
-  elapsed: number,
   activation: number,
 ): void {
   portal.sparkles.visible = true;
-  portal.sparkles.update(elapsed);
   setGroupGlow(portal.group, activation);
 }

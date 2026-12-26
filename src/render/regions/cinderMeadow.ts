@@ -306,7 +306,7 @@ export function buildCinderMeadowRegion(
         return foxesReleased ? 'E Greet the meadow fox' : null;
       },
       interact(context) {
-        actor.greet();
+        actor.greet(context.visitor);
         context.recordCreatureInteraction(`cinder_meadow_fox_${index + 1}`);
         context.audio.playReviewAnimalCue('fox');
         context.hud.setToast('A fox chirped and darted through the warm grass.');
@@ -333,7 +333,7 @@ export function buildCinderMeadowRegion(
         return 'E Greet the meadow deer';
       },
       interact(context) {
-        deer.actor.greet();
+        deer.actor.greet(context.visitor);
         context.recordCreatureInteraction(deer.id);
         context.audio.playReviewAnimalCue('deer');
         context.hud.setToast('The meadow deer snorted softly and kept to the warm grass.');

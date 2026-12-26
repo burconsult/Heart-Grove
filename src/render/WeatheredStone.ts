@@ -1,3 +1,4 @@
+import { carvedRelief } from './CarvedRelief';
 import { CanvasTexture, MeshStandardMaterial, RepeatWrapping } from 'three';
 import { gardenRandom } from './ValleySky';
 
@@ -66,7 +67,7 @@ export function weatheredStoneMaterial() {
       vStone=transformed; vStoneNormal=normal;`,
       );
     s.fragmentShader =
-      'varying vec3 vStone, vStoneNormal; uniform sampler2D minerals;\n' +
+      carvedRelief + 'varying vec3 vStone, vStoneNormal; uniform sampler2D minerals;\n' +
       s.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -79,7 +80,17 @@ export function weatheredStoneMaterial() {
       float lichen=smoothstep(.58,.77,stone.g)*smoothstep(.18,.83,vStoneNormal.y);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.34,.18)*(0.7+stone.r*.55),lichen*.64);
     `,
-      );
+      ).replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        // The calcite and exposed cleavage polish first. Keep the lichen
+        // velvety, even where it grows over one of the veins.
+        float polish = saturate(.77*smoothstep(.25,.73,stone.r)+.36*stone.b+.2*flake);
+        roughnessFactor = mix(roughnessFactor-.28*polish,.99,lichen);
+      `).replace('#include <normal_fragment_maps>', `
+        #include <normal_fragment_maps>
+        float cleavage = .0027*stone.r+.00061*stone.b+.00054*flake;
+        normal = hgCarve(normal,-vViewPosition,cleavage,1.-.81*lichen);
+      `);
   };
   return material;
 }

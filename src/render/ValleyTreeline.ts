@@ -1,3 +1,4 @@
+import { leafLight } from './LeafLight';
 import {
   CanvasTexture,
   Color,
@@ -115,152 +116,123 @@ function copseTree(id: GameSceneId, seed: number) {
     uv.push(u, v);
     return g.vertex(x, y, z, c);
   }
-  function branch(x: number, y: number, z: number, tx: number, ty: number, tz: number, width: number) {
-    const bottom: number[] = [],
-      top: number[] = [];
-    for (let i = 0; i < 6; i++) {
-      const a = (i * tau) / 6,
-        dx = Math.cos(a) * width,
-        dz = Math.sin(a) * width;
-      bottom.push(vertex(x + dx, y, z + dz, p.bark));
-      top.push(vertex(tx + dx * 0.39, ty, tz + dz * 0.39, p.bark));
-    }
-    for (let i = 0; i < 6; i++) {
-      const j = (i + 1) % 6;
-      g.tri(bottom[i], top[i], bottom[j]);
-      g.tri(top[i], top[j], bottom[j]);
+  const height = pine ? 3.31 : poplar ? 3.08 : willow ? 2.26 : 2.37;
+  const lean = id === 'cloudmill_ridge' ? .33 : (random()-.5)*.58;
+  const curl = .09 + .1*random();
+
+  // The stem, forks and crown share the same curved axis. The terminal
+  // narrows inside the upper spray, including on the low willow canopy.
+  function axis(y: number) {
+    const t = y / height;
+    return [t * lean + Math.sin(5*t)*curl, Math.sin(t*6)*curl*.54];
+  }
+
+  function branch(x: number, y: number, z: number, tx: number, ty: number, tz: number, width: number, trunk = false) {
+    let previous: number[] = [];
+    const rings = trunk ? 7 : 2;
+    for (let row = 0; row <= rings; row++) {
+      const t = row / rings, yy = y+(ty-y)*t;
+      const turn = .16*Math.sin(5.1*tx+3*tz)*4*t*(1-t);
+      const [cx, cz] = trunk ? axis(yy) : [x+(tx-x)*t-(tz-z)*turn,z+(tz-z)*t+(tx-x)*turn];
+      const r = width * (trunk ? 1.28 - 1.16*t : 1-.81*t);
+      const ring: number[] = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i * tau) / 6 + row*.11;
+        tint.set(p.bark).multiplyScalar(.75 + .19*Math.cos(a*3) + .13*Math.sin(a+row));
+        ring.push(vertex(cx+Math.cos(a)*r, yy, cz+Math.sin(a)*r, tint));
+      }
+      if (row) for (let i = 0; i < 6; i++) {
+        const j = (i+1)%6;
+        g.tri(previous[i], ring[i], previous[j]);
+        g.tri(ring[i], ring[j], previous[j]);
+      }
+      previous = ring;
     }
   }
-  // Cambered pairs of half-sprays give each bough a ridge in the light and a broken edge.
+  // Camber and roll break up the even shelves of a radial canopy.
   function frond(
-    x: number,
-    y: number,
-    z: number,
-    a: number,
-    reach: number,
-    width: number,
-    rise: number,
-    droop: number,
-    light: number,
+    x: number, y: number, z: number, a: number,
+    reach: number, width: number, rise: number, droop: number, light: number,
   ) {
-    const dx = Math.cos(a),
-      dz = Math.sin(a);
+    const dx = Math.cos(a), dz = Math.sin(a);
+    const roll = .42*Math.sin(a*2.41+y*1.9);
     let previous: number[] = [];
     for (let i = 0; i <= 2; i++) {
-      const t = i / 2,
-        breadth = width * (0.45 + 0.55 * Math.sin((0.14 + 0.84 * t) * Math.PI));
-      const px = x + dx * reach * t,
-        pz = z + dz * reach * t,
-        py = y + rise * t - droop * t * t;
+      const t = i/2, breadth = width * (.36 + .64 * Math.sin((.1+.89*t)*Math.PI));
+      const px = x + dx*reach*t, pz = z + dz*reach*t;
+      const py = y + rise*t - droop*t*t;
       const row = [-1, 0, 1].map((side) => {
-        tint.copy(base).lerp(tip, 0.18 + 0.4 * light + 0.24 * t + (side === 0 ? 0.13 : 0));
+        tint.lerpColors(base, tip, .04 + .38*light + .31*t + (side === 0 ? .17 : 0));
+        tint.multiplyScalar(.69 + .41*t + .16*light);
         return vertex(
           px - side * dz * breadth,
-          py + (1 - Math.abs(side)) * 0.12 * width,
+          py + (side === 0 ? .17*width : roll*side*breadth),
           pz + side * dx * breadth,
-          tint,
-          .5 + side * .455,
-          t,
+          tint, .5 + side*.455, t,
         );
       });
-      if (i)
-        for (let k = 0; k < 2; k++) {
-          g.tri(previous[k], row[k], previous[k + 1]);
-          g.tri(previous[k + 1], row[k], row[k + 1]);
-        }
+      if (i) for (let k = 0; k < 2; k++) {
+        g.tri(previous[k], row[k], previous[k+1]);
+        g.tri(previous[k+1], row[k], row[k+1]);
+      }
       previous = row;
     }
   }
-  const wind = id === 'cloudmill_ridge' ? 0.34 : 0.1;
-  branch(0, -0.13, 0, wind, 3.39, 0.06, pine ? 0.092 : 0.13);
+
+  branch(0,-.29,0,0,height,0,pine ? .091 : .132,true);
   if (pine) {
     for (let tier = 0; tier < 10; tier++) {
-      // Each skirt overlaps the one below. Even at eye level a bough has
-      // a lit ridge and a drooping fringe instead of turning edge-on.
-      const t = tier / 10,
-        y = 1.09 + t * 2.47,
-        spread = 1.32 * (1 - t * 0.84),
-        count = 8 - Math.floor(t * 4),
-        a0 = random() * tau;
+      const t = tier/10, y = 1.03+t*2.39, spread = 1.31*(1-.79*t);
+      const count = 8-Math.floor(t*4), a0 = random()*tau;
       for (let j = 0; j < count; j++) {
-        const a = a0 + (tau * (j + random() * 0.25)) / count,
-          reach = spread * (0.78 + random() * 0.34);
-        frond(
-          wind * t,
-          y + (random() - 0.5) * 0.17,
-          0.06 * t,
-          a,
-          reach,
-          reach * .81,
-          -(.24 + random() * .27) * reach,
-          .34 * reach,
-          .1 + t * .73,
-        );
-        if (tier < 3 && j % 2 === 0)
-          branch(
-            wind * t,
-            y + 0.02,
-            0,
-            Math.cos(a) * reach * 0.65,
-            y - .32 * reach,
-            Math.sin(a) * reach * 0.65,
-            0.034,
-          );
+        const a = a0 + tau*(j+random()*.29)/count;
+        const reach = spread*(.77+random()*.34);
+        const h = Math.min(height,y+(random()-.5)*.22);
+        const [x,z] = axis(h);
+        const rise = -Math.min(h*.47,(.27 + random()*.43)*reach);
+        frond(x,h,z,a,reach,reach*.86,rise,.23*reach,.09+t*.76);
+        if (tier < 3 && j%2 === 0) {
+          branch(x,h,z,x+Math.cos(a)*reach*.61,h+rise*.56,z+Math.sin(a)*reach*.61,.033);
+        }
       }
     }
-    for (let j = 0; j < 5; j++) frond(wind, 3.61, 0.06, (j * tau) / 5, .32, .26, -.38, .24, .9);
+    // Small, overlapping whorls taper around the leader.
+    for (let j = 0; j < 10; j++) {
+      const t = j/10, y = height - .17 + .15*t, radius = .36 - .25*t;
+      const [x,z] = axis(y);
+      frond(x,y,z,j*2.4,radius,.69*radius,.37*t-.21,.14,.85);
+    }
+    const [x,z] = axis(height-.22);
+    for (let j = 0; j < 3; j++) frond(x,height-.22,z,j*tau/3,.079,.165,.62-j*.044,.053,.9);
   } else {
     for (let i = 0; i < 11; i++) {
-      const t = i / 11,
-        a = i * 2.399 + random() * 0.38,
-        high = 1.05 + t * (poplar ? 2.34 : 1.57),
-        radius = (poplar ? 0.68 : 1.12) * (1 - 0.58 * t) * (0.7 + 0.4 * random());
-      const bx = Math.cos(a) * radius,
-        bz = Math.sin(a) * radius;
-      branch(wind * t, high * 0.56, 0.03 * t, bx, high, bz, 0.057 - 0.027 * t);
+      const t = i/11, a = i*2.399+random()*.45;
+      const y = 1.04 + t * (height-.88) + (random()-.5)*.24;
+      const radius = (poplar ? .68 : 1.14) * (1-.54*t) * (.76+.34*random());
+      const [x,z] = axis(y*.62);
+      const bx = x+Math.cos(a)*radius, bz = z+Math.sin(a)*radius;
+      branch(x,y*.62,z,bx,y,bz,.065-.034*t);
+
       for (let j = 0; j < 8; j++) {
-        const angle = a + (j / 8) * tau + random() * 0.75,
-          span = (poplar ? 0.52 : 0.86) * (1.18 - 0.49 * t) * (0.71 + 0.52 * random()),
-          reach = span * (willow ? 0.91 : 1),
-          rise = (poplar ? 1.17 : 0.68) * (0.85 + 0.29 * random()),
-          droop = willow ? 0.56 : 0.32;
-        frond(
-          bx,
-          high - 0.31 + random() * 0.26,
-          bz,
-          angle,
-          reach,
-          span * (poplar ? 0.83 : 0.76),
-          rise,
-          droop,
-          0.35 + t * 0.45,
-        );
-        if (willow && j % 2 === 0)
-          frond(
-            bx + Math.cos(angle) * reach * 0.72,
-            high + 0.05,
-            bz + Math.sin(angle) * reach * 0.72,
-            angle,
-            0.18,
-            span * 0.44,
-            -0.17,
-            0.62,
-            0.63,
-          );
+        const angle = a + j*tau/8 + random()*.57;
+        const span = (poplar ? .58 : .89)*(1.16-.43*t)*(.77+.43*random());
+        const rise = (poplar ? 1.25 : willow ? .96 : .83)*(.72+.54*random());
+        const droop = poplar ? .29 : willow ? .87 : .43;
+        const light = .29 + .52*t + .15*random();
+        frond(bx,y,bz,angle,span,span*(poplar ? .77 : .86),rise,droop,light);
+        if (willow && j%2 === 0) {
+          // Hang narrow trailing shoots from this spray's actual fold.
+          const h = y+.5*rise-.25*droop;
+          frond(bx+Math.cos(angle)*span*.5,h,bz+Math.sin(angle)*span*.5,
+            angle,span*.48,span*.37,-.32-random()*.25,.41,.33+.22*t);
+        }
       }
     }
-    for (let j = 0; j < 7; j++)
-      frond(
-        wind * 0.8,
-        2.72,
-        0.04,
-        (j * tau) / 7,
-        poplar ? 0.33 : 0.6,
-        0.39,
-        poplar ? 1.08 : 0.66,
-        0.21,
-        0.86,
-      );
+    const [x,z] = axis(height-.13);
+    for (let j = 0; j < 8; j++) {
+      const rise = (poplar ? 1.14 : .99)*(.76+.35*random());
+      frond(x,height-.13,z,j*tau/8,poplar ? .35 : .61,.46,rise,.21,.82);
+    }
   }
   const geo = g.finish();
   geo.setAttribute('uv', new Float32BufferAttribute(uv, 2));
@@ -284,12 +256,25 @@ export function createTreeline(
     side: DoubleSide,
     transparent: true,
   });
+  // Depth writes and cutouts already resolve the near and far surfaces.
+  // Draw both orientations together, including for the distant faded trees.
+  material.forceSinglePass = true;
   material.addEventListener('dispose', () => map.dispose());
   material.userData.finish = 'canopy';
+  const breeze = {value: 0};
+  material.onBeforeRender = (_renderer, scene) => {
+    breeze.value = scene.userData.canopyClock?.value ?? 0;
+  };
   material.onBeforeCompile = (s) => {
+    s.uniforms.breeze = breeze;
     s.vertexShader =
-      'varying float vCopseDepth;\n' +
-      s.vertexShader.replace(
+      'varying float vCopseDepth; uniform float breeze;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        float gust = sin(dot(instanceMatrix[3].xz,vec2(.41,.27))+breeze*1.17+.56*position.y);
+        transformed.xz += gust*vec2(.83,.4)*(.004*position.y*position.y+.021*uv.y);
+        vColor.rgb *= .92 + .14*sin(1.6*position.x + 1.24*position.z + .32*gust + 2.8*position.y);
+      `).replace(
         '#include <project_vertex>',
         `#include <project_vertex>
       vCopseDepth=length(instanceMatrix[3].xz);`,
@@ -299,7 +284,9 @@ export function createTreeline(
       s.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
-      outgoingLight+=diffuseColor.rgb*vec3(.22,.24,.17);
+      float leaflet = step(.05,vMapUv.x+vMapUv.y);
+      outgoingLight += diffuseColor.rgb*vec3(.158,.19,.15)*leaflet;
+      ${leafLight('leaflet*.67')}
       diffuseColor.a*=1.0-smoothstep(47.0,78.0,vCopseDepth);
       #include <opaque_fragment>`,
       );

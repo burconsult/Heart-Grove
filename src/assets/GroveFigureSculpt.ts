@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, CatmullRomCurve3, Color, Euler, Float32BufferAttribute, Matrix4,
+  BufferGeometry, CatmullRomCurve3, Color, Euler, Float32BufferAttribute, MathUtils, Matrix4,
   Mesh, MeshStandardMaterial, Quaternion, SphereGeometry, TubeGeometry, Vector3,
 } from 'three';
 
@@ -86,7 +86,23 @@ export class GroveFigureSculpt {
         indices.push(a, b, c, b, d, c, a + back, c + back, b + back, b + back, c + back, d + back);
       }
     }
-    this.append(surface([...positions, ...positions], indices), color);
+    const cloth = surface([...positions, ...positions], indices);
+    // A tapered strip can end in a point shared by the entire last row.
+    // Its unused corner belongs only to a zero-area triangle. The distance
+    // mesh may later choose that corner for the visible tip, so borrow the
+    // normal from its twin on the same side before the indices are reduced.
+    const normals = cloth.getAttribute('normal') as Float32BufferAttribute;
+    const valid = (i: number) => normals.getX(i) || normals.getY(i) || normals.getZ(i);
+    for (let i = 0; i < back; i++) {
+      if (valid(i)) continue;
+      const first = i - i % columns;
+      let twin = first;
+      while (twin < first + columns && !valid(twin)) twin++;
+      if (twin >= first + columns) continue;
+      normals.copyAt(i, normals, twin);
+      normals.copyAt(i + back, normals, twin + back);
+    }
+    this.append(cloth, color);
   }
 
   stroke(points: Point[], radius: number, color: string): void {
@@ -114,8 +130,12 @@ export class GroveFigureSculpt {
         const angle = i * Math.PI * 2 / segments;
         const front = (Math.cos(angle) + 1) / 2;
         const sweep = 0.11 * Math.sin(angle + part) + 0.06 * Math.cos(angle * 4 + part);
-        // Roll the hairline back into the forehead and temples, closing the open shell.
-        const polar = 0.005 + Math.min(1, layer / (layers - 1)) * (1.19 + (1 - front) * length + sweep);
+        // Sweep the hairline over the ears and tuck the last row into
+        // the head. The rim of sculptEar reaches y=.203 at either side.
+        const line = 1.19 + (1 - front) * length + sweep;
+        const temple = MathUtils.smoothstep(Math.abs(Math.cos(angle)-.012),.058,.342);
+        const hem = MathUtils.lerp(Math.min(1.531,line),line,temple);
+        const polar = 0.005 + Math.min(1, layer / (layers - 1)) * hem;
         const tuck = layer === layers ? 0.72 : layer === layers - 1 ? 0.958 : 1;
         const relief = (1 + 0.022 * Math.cos(angle * 13 + polar * 2.8)) * tuck * fit;
         positions.push(Math.sin(angle) * Math.sin(polar) * 0.180 * relief,

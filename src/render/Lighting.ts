@@ -14,6 +14,18 @@ export interface LightingRig {
   heartGlow: PointLight;
 }
 
+// Only the active garden needs a sun map. A sleeping Grove can keep its
+// geometry and shader programs without retaining 2048² colour and depth
+// attachments. A null map tells Three to allocate again on the next draw.
+export function releaseSunMap(scene: Scene | null) {
+  const rig: LightingRig | undefined = scene?.userData.lightingRig;
+  if (!rig?.sun.shadow.map) return;
+  const shadow = rig.sun.shadow;
+  shadow.dispose();
+  shadow.map = shadow.mapPass = null;
+  shadow.needsUpdate = true;
+}
+
 export function createLighting(scene: Scene): LightingRig {
   scene.background = new Color('#17324b');
   scene.fog = new Fog('#284258', 26, 120);
@@ -28,18 +40,6 @@ export function createLighting(scene: Scene): LightingRig {
   const sun = new DirectionalLight(makeColor('#eef4ff'), 1.18);
   sun.position.set(18, 22, 10);
   sun.castShadow = true;
-  // Keep the useful shadow resolution concentrated around the playable area.
-  // Normal bias reduces shadow seams on low-poly surfaces.
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.near = 3;
-  sun.shadow.camera.far = 82;
-  sun.shadow.camera.left = -34;
-  sun.shadow.camera.right = 34;
-  sun.shadow.camera.top = 34;
-  sun.shadow.camera.bottom = -34;
-  sun.shadow.bias = -0.00008;
-  sun.shadow.normalBias = 0.028;
-  sun.shadow.radius = 1.55;
   sun.shadow.intensity = 0.38;
 
   const heartGlow = new PointLight(makeColor(Palette.heartGlow), 1.38, 24, 2);

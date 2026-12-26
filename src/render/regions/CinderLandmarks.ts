@@ -2,6 +2,7 @@ import {
   Color, DoubleSide, Group, InstancedMesh, LatheGeometry, MathUtils, Mesh, MeshStandardMaterial,
   Object3D, Vector2,
 } from 'three';
+import { rambler } from '../ClimbingRose';
 import { gardenGeometry } from '../BotanicalGeometry';
 import { createCinderPoppy } from '../CinderPlanting';
 import { gardenRandom } from '../ValleySky';
@@ -22,6 +23,47 @@ function lashing(frame: ReturnType<typeof gardenGeometry>, x: number, y: number,
   }
   cord.push([x, y + turns * pitch, z]);
   branch(frame, cord, cord.map(() => pitch * .5), cane, 6);
+}
+
+// The chasing lives in the turning's local coordinates, so the inlay
+// swings with the metal while the sky reflection glides over the relief.
+function chaseBell(material: MeshStandardMaterial, drop:number, enamel:string) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.bellDrop = {value:drop};
+    shader.uniforms.enamel = {value:new Color(enamel)};
+    const vary = 'varying vec3 bellPosition; varying float bellTurn;\n';
+    shader.vertexShader = vary+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      bellPosition=position;
+      bellTurn=uv.x;
+    `);
+    shader.fragmentShader = vary+'uniform float bellDrop; uniform vec3 enamel;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>', `
+        #include <color_fragment>
+        float v = (bellDrop+bellPosition.y-.179)/(bellDrop-.71);
+        vec2 axis = vec2(fract(bellTurn*8.)-.5, v-.5);
+        float aa = max(.014, length(fwidth(vec2(bellTurn*8.,v)))*.55);
+        float petals = .223+.078*cos(5.*atan(axis.y,axis.x+.0001)+1.57);
+        float rosette = (1.-smoothstep(petals-aa,petals+aa,length(axis))) * (1.-smoothstep(.17,.54,aa));
+        float pin = 1.-smoothstep(.063,.089+aa,length(axis));
+        float border = 1.-smoothstep(.014,.024+aa,abs(length(axis)-petals));
+        float gold = max(pin,border)*(1.-smoothstep(.34,.478,abs(axis.x)));
+        float ring = (1.-smoothstep(.008,.028+aa,abs(abs(v-.5)-.386)));
+        float face = smoothstep(.0,.09,v)*(1.-smoothstep(.88,.994,v));
+        float gilt = max(gold,ring)*(1.-smoothstep(.15,.44,aa))*face;
+        diffuseColor.rgb = mix(diffuseColor.rgb,enamel,rosette*face);
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.,.614,.187),gilt*.95);
+      `).replace('#include <opaque_fragment>',`
+        vec3 eye = normalize(vViewPosition);
+        vec3 mirror = reflect(-eye,normal);
+        float rim = 1.-saturate(dot(eye,normal));
+        float window = pow(max(.0,dot(mirror,normalize(vec3(-.64,.56,.51)))),13.);
+        float sun = pow(max(.0,dot(mirror,normalize(vec3(.53,.18,.89)))),36.);
+        outgoingLight += diffuseColor.rgb*(.24+.36*rim+window*.86);
+        outgoingLight += vec3(1.,.66,.28)*(sun*.87+.29*gilt);
+        #include <opaque_fragment>
+      `);
+  };
 }
 
 export function createWindChimes() {
@@ -50,7 +92,22 @@ export function createWindChimes() {
         [.104, .09, .024], wood, 7);
     }
   }
-  group.add(meadowMesh(frame, 'Tied cedar bough'));
+  const timber = meadowMesh(frame, 'Tied cedar bough');
+  timber.material.userData.finish='bark';
+  const rose = rambler(947,'#ff865f');
+  // Keep the flowers on the timber, clear of the smallest bell's throw.
+  for (const face of [-1,1]) {
+    const z = .154*face;
+    rose.trail([[-1.37,.14,.13+z],[-1.56,.51,.104+z],[-1.49,1.12,.07+z],
+      [-1.31,1.51,.025+z],[-1.43,1.77,.037+z]],face,.89);
+    rose.trail([[-1.76,2.69,.094+z*.6],[-1.45,2.82,z*1.44],[-1.25,3.16,z*.65],[-1.04,3.41,z*.38]],face,.91);
+    rose.trail([[1.76,3.028,-.095+.54*z],[1.34,2.82,1.12*z],[.94,2.983,z*.74],
+      [.64,3.093,z*.97],[.33,3.023,z*.92]],face,1.17);
+    rose.trail([[1.379,2.855,z],[1.292,2.38,z+.04],[1.452,1.997,z],[1.433,1.621,z+.015]],face,.89);
+  }
+  const roseMesh=rose.finish();
+  roseMesh.material.userData.finish='petals';
+  group.add(timber,roseMesh);
 
   const bronze = new MeshStandardMaterial({ vertexColors: true, roughness: 0.33, metalness: 0.36, emissive: '#a65a32', emissiveIntensity: 0.07, side: DoubleSide });
   const bells: Group[] = [], clappers: Group[] = [];
@@ -86,6 +143,7 @@ export function createWindChimes() {
       tint.setXYZ(k, pigment.r, pigment.g, pigment.b);
     }
     geometry.setAttribute('color', tint);
+    chaseBell(metals[i],drop,enamel);
     const bell = new Mesh(geometry, metals[i]);
     bell.name = ['Low meadow bell', 'Middle meadow bell', 'High meadow bell'][i];
     bell.castShadow = true;

@@ -3,6 +3,7 @@ import { Group, InstancedMesh, Mesh, MeshStandardMaterial, type Material } from 
 import { createValleyTerrain } from './ValleyTerrain';
 import { createTreeline } from './ValleyTreeline';
 import { createGardenVerge } from './ValleyVerge';
+import { pathEdges } from './PathEdges';
 import { createMeadow } from './Meadow';
 import type { GameSceneId } from './regions/types';
 import type { paintValleyGround } from './ValleyGround';
@@ -26,12 +27,14 @@ export function createFoothills(
   const trees = createTreeline(id, heightAt, ground.shadeRoots);
   const verge = createGardenVerge(id, heightAt, ground.shadeRoots);
   const groundcover = createMeadow(id, ground, heightAt, clock);
-  group.add(terrain, verge, groundcover.grass, ...trees);
+  const edges = pathEdges(id,ground,heightAt,clock);
+  group.add(terrain, verge, groundcover.grass, ...trees, ...edges);
   const stones = visiblePlants(verge.children.filter(
     (child): child is InstancedMesh => child instanceof InstancedMesh && child.name === 'Weathered bank stone',
   ));
   const detail = visiblePlants([
     ...trees,
+    ...edges,
     groundcover.grass,
     ...verge.children.filter(
       (child): child is InstancedMesh => child.name === 'Bank vegetation' && child instanceof InstancedMesh,

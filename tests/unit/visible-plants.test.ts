@@ -1,6 +1,6 @@
 import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshBasicMaterial, PerspectiveCamera } from 'three';
 import { expect, it } from 'vitest';
-import { visiblePlants } from '../../src/render/VisiblePlants';
+import { planting, visiblePlants } from '../../src/render/VisiblePlants';
 
 it('preserves plant positions and tints through turns, empty views and changes of detail', () => {
   const camera = new PerspectiveCamera(60, 1, 0.1, 100);
@@ -58,4 +58,29 @@ it('respects the fog horizon and a new planting density even when the camera is 
   batch.captureLimits();
   batch.update(camera, 105);
   expect(mesh.count).toBe(2);
+});
+
+it('keeps the original planting for delayed high art after the shader and camera cut the visible set', () => {
+  const camera = new PerspectiveCamera(60, 1, .1, 150);
+  const mesh = new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial(), 3);
+  mesh.userData.fadeEnd = 19;
+  const z = [10, -12, -29];
+  for (let i = 0; i < z.length; i++) mesh.setMatrixAt(i, new Matrix4().makeTranslation(0, 0, z[i]));
+  const batch = visiblePlants([mesh]);
+  batch.update(camera, 80);
+  expect(mesh.count).toBe(1);
+  const root = new Matrix4();
+  mesh.getMatrixAt(0,root);
+  expect(root.elements[14]).toBe(-12);
+  const original = planting(mesh);
+  expect(original.count).toBe(3);
+  for(let i=0; i<z.length; i++) {
+    original.getMatrixAt(i,root);
+    expect(root.elements[14]).toBe(z[i]);
+    root.identity();
+  }
+  camera.rotation.y = Math.PI;
+  batch.update(camera);
+  mesh.getMatrixAt(0,root);
+  expect(root.elements[14]).toBe(10);
 });

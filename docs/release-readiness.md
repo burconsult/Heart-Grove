@@ -33,9 +33,16 @@ case separately reports its lazy module and requested `/high/` plates, checks
 the Grove-only manifest and exercises live downgrade/return. The gate test
 crosses into Sunken Garden with one bad plate and checks the request set.
 
-The local check measured about 2.65 MiB through the title and 3.79 MiB through the first playable Grove. Explicit High adds about 2.87 MiB for that first Grove. Full-size crossing paintings load as the gardener approaches a gate. See [High art](high-art.md) for
-asset production, memory tradeoffs, failure behavior and manual graphics checks.
-A budget failure calls for review, not automatic quality reductions.
+The lighting build measured 2.886 MiB through the cold title and 4.030 MiB
+through the first playable Grove. Both used zero optional High assets. In the
+separate saved-High check the first Grove requested 2.844 MiB of optional art
+and code. Switching to Economy and back did not increase that set. Full-size
+crossing paintings load as the gardener approaches a gate. See
+[Light and materials](high-art.md) for the rendering tiers and memory estimates.
+
+The graphics reset test forces WebGL loss and restoration on the production
+canvas. It switches from High to Economy and back to catch invalid releases of
+old targets. Check the developer console and revisit a water garden after a reset.
 
 ## Resilience Gate
 

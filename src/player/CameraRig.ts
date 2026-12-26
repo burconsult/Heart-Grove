@@ -1,6 +1,6 @@
 import { MathUtils, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import type { Object3D, Scene } from 'three';
-import { festivalReel } from '../content/festivalReel';
+import { waltzStep } from '../content/waltzSteps';
 import { CameraObstacles } from './CameraObstacles';
 import type { LookDelta } from '../core/Input';
 import type { RestorationView } from '../entities/Interactable';
@@ -36,6 +36,8 @@ export class CameraRig {
   private storyDistance = 0;
   private danceAngle?: number;
   private turnTarget?: number;
+  private greetingAge = Infinity;
+  private greetingMix = 0;
   private reveal?: Vector3;
   private view?: RestorationView;
   private shotYaw = 0;
@@ -91,14 +93,15 @@ export class CameraRig {
     this.turnTarget = this.yaw + Math.atan2(Math.sin(turn), Math.cos(turn));
   }
 
-  /** Open a gap between two silhouettes. Pick the closer shoulder once so a
-   * hopping bird cannot keep turning the camera. Manual input takes precedence. */
+  /** Prefer the outstretched hand when both shoulders are clear. Pick the
+   * shoulder once so a hopping bird cannot keep turning the camera. */
   greet(visitor: Vector3, friend: Vector3): void {
     this.cancelTurn();
+    this.greetingAge = 0;
     const dx = visitor.x - friend.x, dz = visitor.z - friend.z;
     const relative = this.yaw - Math.atan2(dx, dz);
     const angle = Math.atan2(Math.sin(relative), Math.cos(relative));
-    const shoulder = Math.asin(Math.min(.74, 1.1 / Math.max(.1, Math.hypot(dx, dz))));
+    const shoulder = Math.asin(Math.min(.84, 1.48 / Math.max(.1, Math.hypot(dx, dz))));
     if (Math.abs(angle) >= shoulder) return;
     const side = angle < 0 ? -1 : 1;
     let best = -Infinity;
@@ -116,7 +119,7 @@ export class CameraRig {
         this.obstacles?.constrain(visitor, LERP_TARGET);
         room = Math.min(room, LERP_TARGET.distanceTo(visitor));
       }
-      const score = room + Math.abs(offset) - .32 * Math.abs(turn);
+      const score = room + Math.abs(offset) - .32 * Math.abs(turn) + (offset < 0 ? .19 : 0);
       if (score > best) {
         best = score;
         this.turnTarget = this.yaw + turn;
@@ -140,6 +143,7 @@ export class CameraRig {
   }
 
   cancelTurn(): void {
+    this.greetingAge = Infinity;
     this.turnTarget = undefined;
     this.reveal = undefined;
     this.view = undefined;
@@ -157,6 +161,7 @@ export class CameraRig {
     this.pitch = -0.22;
     this.setFocus(null);
     this.focusStrength = 0;
+    this.greetingMix = 0;
     this.hasSmoothedFocusTarget = false;
     this.update(targetPosition, 0, true);
   }
@@ -164,7 +169,8 @@ export class CameraRig {
   /** Compose a portrait inside the space the actual storybook leaves free.
    * Shift the lens rather than rotating a wide lens across the speaker's face. */
   frameConversation(visitor: Vector3, subject: Object3D, delta: number, reducedMotion: boolean, height: number,
-    book?: Pick<DOMRect, 'left' | 'top' | 'width'>, scale = 1, guests: readonly { object: Object3D }[] = []): void {
+    book?: Pick<DOMRect, 'left' | 'top' | 'width'>, scale = 1, guests: readonly { object: Object3D }[] = [],
+    gestureWidth = .85): void {
     const speaker = subject.getWorldPosition(new Vector3());
     const direct = Math.atan2(visitor.x - speaker.x, visitor.z - speaker.z);
     const width = height * this.camera.aspect;
@@ -172,7 +178,7 @@ export class CameraRig {
     const space = stacked ? Math.max(.28, (book?.top ?? height*.40)/height) : 1;
     const side = stacked ? 1 : (book?.left ?? width*.50) / width;
     const field = 2*Math.tan(MathUtils.degToRad(this.camera.fov * .5));
-    const distance = scale * (.135 + Math.max((stacked ? .944 : 1.08) / space, .85 / (this.camera.aspect*side)) / field);
+    const distance = scale * (.135 + Math.max((stacked ? .944 : 1.08) / space, gestureWidth / (this.camera.aspect*side)) / field);
     FOCUS_POINT.copy(speaker).y += 1.533 * scale;
     const cut = this.speaker !== subject;
     if (cut) {
@@ -251,15 +257,14 @@ export class CameraRig {
     this.camera.clearViewOffset();
   }
 
-  frameFirstDance(visitor: Vector3, partner: Vector3, age: number, guests: readonly { object: Object3D }[]): void {
+  frameFirstDance(visitor: Vector3, partner: Vector3, age: number, guests: readonly { object: Object3D }[],
+    reduced = false): void {
     this.endConversation();
     LOOK_TARGET.copy(partner).lerp(visitor, 0.5);
     LOOK_TARGET.y = partner.y + 1.02;
     const halfWidth = Math.hypot(visitor.x - partner.x, visitor.z - partner.z) * 0.5 + 0.8;
     const horizontalFov = Math.tan(MathUtils.degToRad(this.camera.fov * 0.5)) * this.camera.aspect;
-    const phrase = MathUtils.smoothstep(age, 0, festivalReel.finalNote);
-    const together = Math.sin(phrase * Math.PI);
-    const distance = MathUtils.clamp((halfWidth - together * .64) / horizontalFov, 2.94 - .57 * together, 8.5);
+    const distance = MathUtils.clamp(halfWidth / horizontalFov, 2.94, 8.5);
     if (this.danceAngle === undefined) {
       // Choose once. A guest can stand between the pair and the camera,
       // especially when approaching the festival from Sable's side of the tree.
@@ -288,10 +293,26 @@ export class CameraRig {
         if (best === 0) break;
       }
     }
-    // A gentle dolly, leaving the free walking orbit and yaw untouched.
-    const angle = this.danceAngle! - .46 * together;
-    this.camera.position.set(LOOK_TARGET.x + Math.sin(angle) * distance, partner.y + 1.46 + .46 * together,
-      LOOK_TARGET.z + Math.cos(angle) * distance);
+    // Count the camera movement in bars, using the same marks as the
+    // dancers. Watch them meet, rise to reveal the garland, then come
+    // down to their eyes before they step apart for the bows.
+    const mark = waltzStep(age, 'juniper', reduced);
+    const bar = mark.b / 3;
+    const ease = MathUtils.smoothstep;
+    const joined = reduced ? 1 : ease(bar, .42, 2.37) * (1 - ease(bar, 7.78, 9.57));
+    const garland = reduced ? 0 : ease(bar, 2.44, 4.48) * (1 - ease(bar, 5.54, 7.46));
+    const faces = reduced ? 0 : ease(bar, 5.94, 7.49) * (1 - ease(bar, 7.83, 9.32));
+    const spacing = Math.max(.51 + mark.radius, MathUtils.lerp(halfWidth, .91, joined));
+    const reach = MathUtils.clamp((spacing - .15*faces) / horizontalFov,
+      2.94 - .87*joined + .25*garland - .71*faces, 8.5);
+    const angle = this.danceAngle! - .62*joined - .27*faces;
+    // Track the centre of both shoulders. Do not chase individual steps.
+    const follow = .42*joined + .58*faces;
+    LOOK_TARGET.x += follow*(mark.x + mark.radius*Math.sin(mark.angle));
+    LOOK_TARGET.z += follow*(mark.z + mark.radius*Math.cos(mark.angle));
+    LOOK_TARGET.y += .055*joined + .28*faces - .169*garland;
+    this.camera.position.set(LOOK_TARGET.x + Math.sin(angle) * reach,
+      partner.y + 1.46 + 1.476*garland + .098*faces, LOOK_TARGET.z + Math.cos(angle) * reach);
     this.obstacles?.constrain(LOOK_TARGET, this.camera.position);
     this.clearForeground(LOOK_TARGET, 2.1);
     this.camera.lookAt(LOOK_TARGET);
@@ -334,8 +355,19 @@ export class CameraRig {
     // Keep both the gardener and their hands in frame on a tall phone.
     this.clearForeground(targetPosition, 1.18);
     const focus = this.focusStrength * wide * Math.min(1, this.camera.aspect);
-    const activeDistance = this.distance - FOCUS_DISTANCE_PULL * focus;
-    const activeHeight = MathUtils.lerp(0.50, this.height, wide) + FOCUS_HEIGHT_LIFT * focus;
+    // Follow the offered blossom down to the animal's level. Keep the
+    // player's chosen zoom intact and ease out early on steering or look.
+    this.greetingAge += delta;
+    const offering = this.focusOnPoint && this.focusTarget
+      ? MathUtils.smoothstep(this.greetingAge, 0, .62) * (1 - MathUtils.smoothstep(this.greetingAge, 1.65, 2.55))
+      : 0;
+    this.greetingMix = snap ? 0 : MathUtils.damp(this.greetingMix, offering, 12, delta);
+    const greeting = this.greetingMix * MathUtils.smoothstep(wide, 0, .52);
+    const span = this.focusTarget ? Math.hypot(targetPosition.x - this.focusTarget.x, targetPosition.z - this.focusTarget.z) : 0;
+    const framing = Math.max(2.16, (span + .58) / this.camera.aspect);
+    const orbit = this.distance - FOCUS_DISTANCE_PULL * focus;
+    const activeDistance = MathUtils.lerp(orbit, Math.min(orbit, framing), greeting);
+    const activeHeight = MathUtils.lerp(MathUtils.lerp(0.50, this.height, wide) + FOCUS_HEIGHT_LIFT * focus, .21, greeting);
 
     CAMERA_OFFSET.set(
       Math.sin(this.yaw) * Math.cos(this.pitch) * activeDistance,
@@ -357,7 +389,24 @@ export class CameraRig {
     // A wall-shortened boom needs the same eye-level aim as a manual close-up.
     // Otherwise the walking aim point can sit directly above the lens.
     const room = MathUtils.smoothstep(this.boomLength, .75, 3.65);
-    LOOK_TARGET.y = targetPosition.y + MathUtils.lerp(0.42, 1.06, wide * room);
+    const close = greeting * MathUtils.smoothstep(this.boomLength, 1.12, 1.97);
+    LOOK_TARGET.y = targetPosition.y + MathUtils.lerp(MathUtils.lerp(0.42, 1.06, wide * room), .19, close);
+    // When backed against real masonry we cannot pull the camera any farther
+    // away. Lift it over the gardener's bun, keeping the same view bearing.
+    // A close-up selected with the zoom wheel still frames her at eye level.
+    const clearance = 1 - MathUtils.smoothstep(this.boomLength, .46, 1.03);
+    if (clearance > 0) {
+      const lens = this.camera.position;
+      const dx = lens.x - targetPosition.x, dz = lens.z - targetPosition.z;
+      const run = Math.hypot(dx, dz);
+      lens.y = MathUtils.lerp(lens.y, targetPosition.y + 1.55, clearance);
+      LOOK_TARGET.y = MathUtils.lerp(LOOK_TARGET.y, targetPosition.y + 1.55 - run * .34, clearance);
+      if (run < .01) {
+        LOOK_TARGET.x -= Math.sin(this.yaw);
+        LOOK_TARGET.z -= Math.cos(this.yaw);
+        LOOK_TARGET.y = lens.y - .34;
+      }
+    }
     if ((this.focusTarget || this.hasSmoothedFocusTarget) && this.focusStrength > 0.02) {
       if (this.focusTarget) {
         if (!this.hasSmoothedFocusTarget) {
@@ -372,7 +421,7 @@ export class CameraRig {
       if (!this.focusOnPoint) FOCUS_POINT.y += 1.28 + this.focusStrength * 0.56;
       BLENDED_TARGET.copy(LOOK_TARGET).lerp(
         FOCUS_POINT,
-        focus * room * 0.5,
+        MathUtils.lerp(focus * room * 0.5, .43, close),
       );
       this.camera.lookAt(BLENDED_TARGET);
       return;

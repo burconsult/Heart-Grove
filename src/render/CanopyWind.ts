@@ -1,3 +1,4 @@
+import { leafLight } from './LeafLight';
 import { treeSightline } from './TreeSightline';
 import type { MeshLambertMaterial, MeshStandardMaterial } from 'three';
 
@@ -32,15 +33,15 @@ export function canopyWind(material: MeshLambertMaterial | MeshStandardMaterial,
       transformed.y += ripple * (${weight}) * (.28+.35*swell);
       transformed.xz += vec2(1.,.39)*(.67+.88*swell) * (breath + gust * .42) * (${weight});
     `);
-    shader.fragmentShader = 'varying float vClearing;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
-      float velvet = 1. - abs(dot(normal, normalize(vViewPosition)));
-      // Thin leaves warm where the sun shines through the reverse face.
-      vec3 lightDir=normalize(mat3(viewMatrix)*vec3(-.55,.84,.53));
-      float back=max(0.,dot(-normal,lightDir));
-      float leaf=smoothstep(.0,.14,diffuseColor.g-diffuseColor.r*.7);
-      outgoingLight += leaf*back*back*(.22+.67*vClearing)*vec3(.6,.76,.12)*sqrt(max(vec3(0.),diffuseColor.rgb));
+    shader.fragmentShader = 'varying float vClearing;\n' + shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        // Waxy highlights pick out the individually painted leaflets.
+        roughnessFactor *= 1. - .25*smoothstep(.28,.97,sampledDiffuseColor.g);
+      `).replace('#include <opaque_fragment>', `
+      float leaf = ${species === 'willow' ? 'smoothstep(.035,.11,vMapUv.x)' : species === 'cypress' ? '.65' : '1.'};
+      ${leafLight('leaf*(.60+.46*vClearing)')}
       outgoingLight *= mix(vec3(.78,.87,.98),vec3(1.22,1.12,1.01),vClearing);
-      outgoingLight += diffuseColor.rgb * (.085 + .24*velvet*velvet) * vec3(1.,1.,.72);
       #include <opaque_fragment>
     `);
   };

@@ -7,7 +7,7 @@ interface AnimalVisualHandle {
   object: Group;
   update?(elapsed: number, reducedMotion?: boolean): void;
   setMoving?(moving: boolean, sprinting: boolean, speed?: number): void;
-  greet?(): void;
+  greet?(visitor?: Readonly<Vector3>): void;
   triggerIdleGesture?(): void;
 }
 
@@ -32,7 +32,7 @@ export class AnimalActor {
   private readonly visualUpdate: ((elapsed: number, reducedMotion?: boolean) => void) | null = null;
   private readonly motionSetter: ((moving: boolean, sprinting: boolean, speed?: number) => void) | null = null;
   private readonly idleGestureTrigger: (() => void) | null = null;
-  private readonly greetingTrigger: (() => void) | null = null;
+  private readonly greetingTrigger: AnimalVisualHandle['greet'];
   private lastMoving = false;
   private lastSprinting = false;
   private pauseRemaining = 0;
@@ -49,7 +49,7 @@ export class AnimalActor {
     } else {
       this.object = object.object;
       this.visualUpdate = object.update ?? null;
-      this.greetingTrigger = object.greet ?? null;
+      this.greetingTrigger = object.greet;
       this.motionSetter = object.setMoving ?? null;
       this.idleGestureTrigger = object.triggerIdleGesture ?? null;
     }
@@ -84,8 +84,8 @@ export class AnimalActor {
     this.syncMotionState(false, false);
   }
 
-  greet(): void {
-    this.greetingTrigger?.();
+  greet(visitor?: Readonly<Vector3>): void {
+    this.greetingTrigger?.(visitor);
     this.pauseRemaining = 2.2;
     this.nextPauseIn = 5.5;
     this.pauseGesturePlayed = true;

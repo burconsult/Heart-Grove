@@ -1,4 +1,4 @@
-import { Matrix4, Mesh, Vector3 } from 'three';
+import { Matrix4, Mesh, Vector3, Vector4 } from 'three';
 import { expect, it, vi } from 'vitest';
 import { GROVE_ARRIVAL } from '../../src/content/layout/worldLayout';
 import { EventBus } from '../../src/core/EventBus';
@@ -61,6 +61,13 @@ it('clears a foreground charm without moving or collecting it, then restores its
   expect(holder.scale.x).toBeLessThan(.25);
   charm.clearLens(eye.setZ(10));
   expect(holder.scale.toArray()).toEqual([1,1,1]);
+  const coat = new Vector4(5, 1.1, 6, 1.18);
+  charm.clearLens(eye.setY(2.8), coat);
+  expect(holder.scale.x).toBe(0);
+  charm.clearLens(eye.setX(10), coat);
+  expect(holder.scale.x).toBe(1);
+  charm.clearLens(eye.set(5, 2.8, 2), coat);
+  expect(holder.scale.x).toBe(1);
   expect(charm.object.position.toArray()).toEqual([5,1,7]);
   expect(charm.getPrompt(world)).toContain('Gather');
 });

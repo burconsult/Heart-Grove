@@ -1,5 +1,6 @@
-import { Group, MeshStandardMaterial } from 'three';
+import { CatmullRomCurve3, Group, MeshStandardMaterial, Vector3 } from 'three';
 import { createLunaWings } from './LunaWingPlates';
+import { moonVelvet } from './MoonSilk';
 import { FaunaSculpt } from './FaunaSculpt';
 
 /** A perched or airborne moon moth. Its owner places the thorax and supplies the flight weight. */
@@ -10,33 +11,31 @@ export function createLunaMoth() {
   body.oval([0, 0.009, 0], [0.049, 0.087, 0.051], '#f1e8c5');
   body.oval([0, -0.079, -0.007], [0.039, 0.087, 0.039], '#c3be9d');
   body.oval([0, 0.096, 0.019], [0.037, 0.041, 0.037], '#e6dcb1');
+  // Short overlapping guard hairs break up the silhouette in the
+  // arrival close-up. They share the body material and its draw.
+  const down = ['#fff1c3','#eac991','#fff6c8','#e1bb80'];
+  for (let i=0; i<19; i++) {
+    const a = i * 2*Math.PI/19, x = Math.sin(a), z = Math.cos(a);
+    body.furLock([.021*x,.073,.021*z],[.042*x,.055,.046*z],
+      [.054*x,.024+.007*Math.sin(5*a),.056*z],.009,[x,0,z],down[i%4]);
+  }
   const eyes = '#51445a';
   for (const side of [-1, 1]) {
     body.oval([side * 0.027, 0.101, 0.036], [0.014, 0.016, 0.014], eyes);
     body.oval([side * 0.032, 0.109, 0.043], [0.005, 0.005, 0.004], '#e0e3c5');
-    body.taper(
-      [
-        [side * 0.023, 0.125, 0.016],
-        [side * 0.047, 0.216, 0.014],
-        [side * 0.113, 0.267, -0.006],
-      ],
-      [0.005, 0.004, 0.001],
-      '#ae8d68',
-    );
-    for (let i = 0; i < 9; i++) {
-      const f = i / 9,
-        x = 0.035 + f * 0.072,
-        y = 0.164 + 0.103 * f,
-        extent = 0.024 * Math.sin(Math.PI * (f + 0.1));
-      body.taper(
-        [
-          [side * x, y, 0.013 - f * 0.016],
-          [side * (x - extent), y + 0.017, 0.011],
-          [side * (x - extent * 1.5), y + 0.025, 0.003],
-        ],
-        [0.002, 0.004, 0.001],
-        '#c8a576',
-      );
+    const shaft = new CatmullRomCurve3([
+      new Vector3(side*.023,.125,.016), new Vector3(side*.047,.216,.014),
+      new Vector3(side*.113,.267,-.006),
+    ]);
+    body.taper(shaft.points.map(p => p.toArray()),[.005,.004,.001],'#967351');
+    // Seat every barb on the bent antenna instead of interpolating
+    // its root along a line between the endpoints.
+    for (let i=0;i<11;i++) {
+      const t = (i+.53)/11;
+      const {x,y,z} = shaft.getPoint(.19+.786*t);
+      const extent = (.009+.023*Math.sin(t*Math.PI))*side;
+      body.taper([[x,y,z], [x-extent*.66,y+.016,z+.003], [x-extent,y+.023,z+.005]],
+        [.0019,.0032,.0004],i%2===0 ? '#d4ac66' : '#b98e59');
     }
     for (let i = 0; i < 3; i++) {
       const y = 0.043 - i * 0.03;
@@ -57,6 +56,7 @@ export function createLunaMoth() {
     emissive: '#e5c895',
     emissiveIntensity: 0.09,
   });
+  velvet.onBeforeCompile = moonVelvet;
   group.add(body.finish('Velvet thorax, legs and feathered antennae', velvet));
   const wings = createLunaWings();
   for (const pair of wings) group.add(...pair);

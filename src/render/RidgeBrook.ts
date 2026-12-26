@@ -2,18 +2,20 @@ import { waterSteps } from './WaterSteps';
 import {
   BufferGeometry,
   Color,
+  DoubleSide,
   Float32BufferAttribute,
   Group,
   InstancedMesh,
   Mesh,
+  MeshLambertMaterial,
   MeshStandardMaterial,
   MathUtils,
   Object3D,
-  IcosahedronGeometry,
 } from 'three';
 import { gardenGeometry } from './BotanicalGeometry';
 import { beddedStone, limestoneSurface } from './Limestone';
 import { gardenRandom } from './ValleySky';
+import { riverFern } from './RiverFerns';
 
 const bridgeX = -5.208;
 const bridgeZ = 5.208;
@@ -41,6 +43,31 @@ export function inRidgeBrook(x: number, z: number): boolean {
   return Math.abs(x - bridgeX - stream.x) < stream.width;
 }
 
+// A rounded, irregular crown and a dark line at the water. The lower ring
+// passes through the brook, even on a stone tipped by the current.
+function riverPebble() {
+  const surface = gardenGeometry();
+  const top = surface.vertex(-.12, .76, .074, '#fff6e3');
+  let previous: number[] = [];
+  for (const [y, radius, pigment] of [
+    [-.73, .81, '#365955'], [-.07, 1, '#597574'], [.12, .984, '#95a69b'], [.51, .73, '#d3d1c2'],
+  ] as const) {
+    const row = Array.from({length: 9}, (_, i) => {
+      const a = i * Math.PI * 2/9;
+      const r = radius * (.97 + .08*Math.cos(a*3.1) + .055*Math.sin(a*5.1));
+      return surface.vertex(r*Math.cos(a), y+.06*Math.sin(2*a), r*Math.sin(a), pigment);
+    });
+    if (previous.length) for (let i=0; i<row.length; i++) {
+      const j=(i+1)%row.length;
+      surface.tri(previous[i],row[i],previous[j]);
+      surface.tri(previous[j],row[i],row[j]);
+    }
+    previous = row;
+  }
+  previous.forEach((v,i)=>surface.tri(v,top,previous[(i+1)%previous.length]));
+  return surface.finish();
+}
+
 export function ridgeBrook(time: { value: number }) {
   const group = new Group();
   group.name = 'Alpine snowmelt';
@@ -49,23 +76,34 @@ export function ridgeBrook(time: { value: number }) {
     uv: number[] = [],
     indices: number[] = [];
   const columns = [-1, -0.86, -0.55, 0, 0.55, 0.86, 1];
-  const waterColors = ['#a9aa88', '#a2b398', '#71aaa8', '#629ea7', '#8bb4b1', '#b1b896', '#aaa487'];
+  const waterColors = ['#94a681', '#789f8f', '#58969b', '#387e91', '#5e9da6', '#99a994', '#9eaa8c'];
   const tint = new Color(),
     random = gardenRandom(1441);
-  for (let row = 0; row <= 104; row++) {
-    const z = source + ((outlet - source) * row) / 104;
+  const segments = 104;
+  let previousRow: number[] = [];
+  for (let row = 0; row <= segments; row++) {
+    const z = source + ((outlet - source) * row) / segments;
     const { x, width } = transect(z);
+    // The channel closes to a single point at each end. A fan keeps the
+    // normals finite where a rectangular strip would collapse to zero.
+    const endpoint = row === 0 || row === segments;
+    const strip: number[] = [];
     columns.forEach((across, col) => {
+      const brightness = 0.97 + random() * 0.06;
+      if (endpoint && across) return;
       positions.push(x + width * across, 0.024, z);
-      tint.set(waterColors[col]).multiplyScalar(0.97 + random() * 0.06);
+      tint.set(waterColors[col]).multiplyScalar(brightness);
       colors.push(tint.r, tint.g, tint.b);
       uv.push(across * 0.5 + 0.5, z);
-      if (row && col) {
-        const n = row * columns.length + col,
-          prev = n - columns.length;
-        indices.push(prev - 1, n - 1, prev, prev, n - 1, n);
-      }
+      strip.push(positions.length / 3 - 1);
     });
+    for (let i=1; row && i<columns.length; i++) {
+      const a = previousRow[i-1] ?? previousRow[0], b = previousRow[i] ?? previousRow[0];
+      const c = strip[i-1] ?? strip[0], d = strip[i] ?? strip[0];
+      if (a !== b) indices.push(a,c,b);
+      if (c !== d) indices.push(b,c,d);
+    }
+    previousRow = strip;
   }
   const surface = new BufferGeometry();
   surface.setAttribute('position', new Float32BufferAttribute(positions, 3));
@@ -95,21 +133,38 @@ export function ridgeBrook(time: { value: number }) {
         `
         #include <color_fragment>
         float x = vFlow.x, z = vFlow.y;
-        float current = sin(z*26.0 - snowmeltTime*2.6 + sin(x*12.0+z*2.0)*1.9);
-        float gleam = smoothstep(0.71,1.0,current) * smoothstep(0.28,0.9,sin(x*18.0-z*4.0 + sin(z*8.0)));
-        diffuseColor.rgb += vec3(0.23,0.27,0.25) * gleam;
+        float billow = sin(x*11.7+z*2.1-snowmeltTime*.74);
+        float current = sin(z*23.0 - snowmeltTime*4.1 + billow*2.27);
+        float gleam = smoothstep(.79,1.,current) * smoothstep(.36,.94,sin(x*18.-z*4. + sin(z*8.)));
         float bank = min(x,1.0-x);
-        float detail = 1.-smoothstep(.02,.13,fwidth(z));
-        float eddy = sin(z*8. - snowmeltTime*1.55 + current*.32);
-        float foam = 1.-smoothstep(.008,.041,abs(bank-.112-eddy*.021));
-        diffuseColor.rgb += vec3(.36,.45,.39)*foam*detail*(.57+.4*current);
-        diffuseColor.rgb *= mix(vec3(.92,1.02,1.06),vec3(1.08,1.06,.89),1.-smoothstep(.1,.35,bank));
+        float detail = 1.-smoothstep(.028,.13,length(fwidth(vFlow)));
+        float eddy = sin(z*7.1 - snowmeltTime*1.91 + current*.34);
+        float foam = 1.-smoothstep(.003,.036,abs(bank-.151-eddy*.037));
+        #ifndef HG_WATER
+        diffuseColor.rgb = shallows(diffuseColor.rgb,vStepWorld,vec2(.46,1.),snowmeltTime,bank*2.);
+        #endif
+        diffuseColor.rgb *= .91+.063*billow+.072*eddy;
         diffuseColor.a = smoothstep(0.0,0.08,bank) * (0.75 + 0.23*smoothstep(0.03,0.22,bank));`,
-      );
+      ).replace('#include <opaque_fragment>',`
+        #include <opaque_fragment>
+        // The wooden deck cuts a cool band across the current. Foam catches
+        // at low bars of shingle and bends away again in broken crescents.
+        float bridge = smoothstep(.38,.82,abs(z));
+        float shallows = smoothstep(.07,.29,bank);
+        float side = pow(1.-saturate(abs(dot(normal,normalize(vViewPosition)))),2.);
+        vec3 sky=vec3(.49,.77,.94)*(.54+.46*waterAwake);
+        #ifndef HG_WATER
+        gl_FragColor.rgb = mix(gl_FragColor.rgb,sky,.29*side);
+        #endif
+        gl_FragColor.rgb *= (.63+.37*bridge)*(.59+.41*shallows);
+        float riffle = foam*max(.0,.26+.23*current+.18*billow) + .49*gleam;
+        gl_FragColor.rgb += vec3(.33,.56,.53)*detail*riffle*(.69+.31*bridge);
+      `);
   };
   waterSteps(water);
   const waterMesh = new Mesh(surface, water);
   waterMesh.receiveShadow = true;
+  waterMesh.userData.reflectionPlane = true;
   group.add(waterMesh);
   // The spring, bridge and two bends share one stream voice along the visible channel.
   for (const depth of [source + 0.5, 0, 6.8, 11, outlet - 0.5]) {
@@ -120,7 +175,7 @@ export function ridgeBrook(time: { value: number }) {
   }
 
   // The stream emerges through a fissure in the uphill ledge and drains into a limestone sink.
-  const rock = gardenGeometry(), rim = gardenGeometry();
+  const rock = gardenGeometry(), rim = gardenGeometry(), herbs = gardenGeometry();
   for (const [depth, height, spread] of [[source, 0.62, 0.78], [outlet, 1.05, 1.25]]) {
     const middle = transect(depth).x;
     for (const side of [-1, 1]) {
@@ -134,12 +189,21 @@ export function ridgeBrook(time: { value: number }) {
   }
   for (const side of [-1, 1]) {
     let last: number[] = [];
-    for (let i = 0; i <= 104; i++) {
-      const z = source + (outlet - source) * i / 104, { x, width } = transect(z);
+    for (let i = 0; i <= segments; i++) {
+      const z = source + (outlet - source) * i / segments, { x, width } = transect(z);
       const drift = .5 + .5 * Math.sin(z * 1.1 + side * .8);
-      const profile: [number, number, string][] = [[.72, .014, '#8ca69e'], [.97, .045, '#adb9a2'], [1.11, .071 + drift * .037, '#afb39c'], [1.34, .003, '#9da78b']];
+      const cut = .059*Math.cos(z*5.7+side*1.46)+.046*Math.sin(z*9.6);
+      const profile: [number, number, string][] = [
+        [.68+cut, .009, '#51766f'], [.91+cut, .046, '#829383'],
+        [1.07+cut, .057 + drift*.034+cut*.146, '#999b7d'], [1.24+cut, .003, '#74825e'],
+      ];
       const row = profile.map(([across, y, c]) =>
         rim.vertex(x + side * across * width, y, z, c));
+      if (Math.abs(z) > 1.27 && width>.42 && (i+(side>0?3:1))%7===0) {
+        const offset = x + side*width*(1.09+cut);
+        riverFern(herbs,offset,.043,z,.23+drift*.22,z,true);
+        riverFern(herbs,offset+side*.074,.012,z+.127,.15+drift*.16,z+.43,true);
+      }
       for (let j = 1; i && j < row.length; j++) {
         const a = last[j - 1], b = last[j], c = row[j - 1], d = row[j];
         if (side > 0) { rim.tri(a, c, b); rim.tri(b, c, d) } else { rim.tri(a, b, c); rim.tri(b, d, c) }
@@ -147,23 +211,35 @@ export function ridgeBrook(time: { value: number }) {
       last = row;
     }
   }
-  group.add(limestoneSurface(rock, 'Alpine spring and swallow hole'), limestoneSurface(rim, 'Worn snowmelt banks'));
+  const spring = limestoneSurface(rock, 'Alpine spring and swallow hole');
+  spring.userData.reflectInPond = true;
+  group.add(spring, limestoneSurface(rim, 'Worn snowmelt banks'));
+  const ferns = new Mesh(herbs.finish(), new MeshLambertMaterial({side: DoubleSide,vertexColors:true}));
+  ferns.name = 'Snowmelt ferns';
+  ferns.receiveShadow = true;
+  ferns.userData.reflectInPond = true;
+  group.add(ferns);
   // Small gravel bars break up the banks and show the depth of the clear water.
   const pebbles = new InstancedMesh(
-    new IcosahedronGeometry(1, 1),
-    new MeshStandardMaterial({ flatShading: false, roughness: 0.91 }),
-    178,
+    riverPebble(),
+    new MeshStandardMaterial({ vertexColors: true, roughness: .68 }),
+    216,
   );
   const stone = new Object3D();
-  const slate = ['#92999a', '#b9b3a5', '#7c8989', '#c5bba8'];
+  const slate = ['#819093', '#b7afa2', '#798383', '#c0b5a6'];
+  pebbles.material.userData.finish = 'stone';
+  const bars = Array.from({length: 36}, (_,i) => ({
+    side:i%2 ? 1 : -1, z:source + .43 + (outlet-source-.86)*(i+.5*random())/36,
+  }));
   for (let i = 0; i < pebbles.count; i++) {
-    const z = source + random() * (outlet - source);
+    const bar = bars[i%bars.length];
+    const z = bar.z + (random()-.5)*.82;
     const { x, width } = transect(z);
-    const across = (i % 2 ? -1 : 1) * (0.61 + random() * 0.46);
-    const size = 0.047 + random() ** 2 * 0.14;
-    stone.position.set(x + width * across, 0.021, z);
-    stone.rotation.set(random() * 0.2, random() * 6, random() * 0.2);
-    stone.scale.set(size * 1.55, size * 0.37, size);
+    const across = .49 + random() * .61;
+    const size = .039 + random() ** 1.62 * .137;
+    stone.position.set(x + width * bar.side * across, .026 + .031*MathUtils.smoothstep(across,.75,1.11), z);
+    stone.rotation.set(random() * .19, random()*6, random() * .16);
+    stone.scale.set(size * 1.35, size * .58, size);
     stone.updateMatrix();
     pebbles.setMatrixAt(i, stone.matrix);
     pebbles.setColorAt(i, tint.set(slate[i % slate.length]));

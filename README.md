@@ -26,6 +26,8 @@ Try a cape color in **Your gardener** and turn around to see the embroidery. On 
 
 After meeting Juniper, open **Guide** in Heart Grove and pick any of the four garden pictures. Try Sunken Garden first to hear Ferrin’s reply. Each arch opens like a flower, and the spark finds the same stitch on the other side. Each crossing has [wide and tall paintings](docs/crossing-art.md). With reduced motion on, the crossing becomes a short fade.
 
+With full motion on, stand still after greeting a hummingbird. A little flower opens in the gardener’s hand. Watch the bird dip its bill twice before flying back to its flowers. You can move away at any moment.
+
 Try the shallows in Sunken Garden. Small ripples follow your boots along the water’s edge. The deep centers stay out of reach. Tap the far bank to walk around. When a tree comes between you and the gardener, branches and bark soften to keep her in sight.
 
 You can stop to greet an animal, follow a song in **Echoes**, or walk through another gate whenever you like. With sound on, try tapping **Pulse** four times at your own pace. Each place has a different tune. Choose **Juniper’s story** in Heart Grove’s guide to hear the opening again while exploring or after the farewell.
@@ -139,6 +141,14 @@ Three.js assembles the playable cast locally. Each factory call creates an indep
 - Give a new guide a unique `id` in `src/content/dialogue/npcs.json`. Its `visualTheme` picks a portrait, outfit, tool, and working gestures. For example, two guides can both use `waterkeeper` and still have their own dialogue, accent, and saved interactions.
 - For a standalone gardener, use `buildPlayerAvatar(accent)` from `src/player/PlayerAvatar.ts`. Call `updateMotion(elapsedSeconds, movementRatio, grounded, sprinting)` each frame. The rig accepts `playGesture`, `setReducedMotion`, `setSpark` and `setRestoredWorlds(count, mask)`. The bits in the mask correspond to Sunken Garden, Cinder Meadow, Mosslight Hollow and Cloudmill Ridge in that order. Set `group.position.y = 0` to place the boots at the origin in a standalone scene.
 - For wildlife, `createWoodlandAnimal('deer', height, { antlers: true })` builds a stag. The same factory supports does, foxes, and wolves. Give its rig to `AnimalActor` for path following, pauses, and greetings. `createHummingbird`, `createPerchedCrow`, and `createLunaMoth` can be placed and animated independently.
+
+### Matching steps and gestures to the scene
+
+`PlayerController` supplies the gardener’s position and speed after collisions. For a custom controller, pass a `GardenerTravel` sample as the sixth argument of `updateMotion`. Use metres, seconds and radians. The optional fifth argument points the eyes and head at a subject. The rig can also walk in place when you omit the travel sample.
+
+Read `figure.footfall` immediately after each update. This single contact drives both the boot sound and the print. It can report stone under one foot and wood under the next. `figure.offeredFlower()` supplies the live world position for a hummingbird’s greeting. It returns `null` as soon as the gardener withdraws her hand. Both positions are reused, so copy them if you need to keep a sample.
+
+See the [character checks](docs/review-guide.md#character-motion) for a short route through the new performances.
 
 ## Controls
 

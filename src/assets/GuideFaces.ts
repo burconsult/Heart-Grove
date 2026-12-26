@@ -14,21 +14,36 @@ export interface FaceShape {
   smile?: number;
   sculptedEars?: boolean;
   laughLines?: boolean;
+  eyeWidth?: number;
+  slant?: number;
+  lash?: number;
+  lipWidth?: number;
+  fullness?: number;
+  noseHeight?: number;
+  browArc?: number;
 }
 
 export const faceShapes = {
-  juniper: { jaw: 0.94, cheeks: 1.09, nose: 0.88, eye: 1.10, brow: 0.004, browWeight: 1.07, smile: 1.02, laughLines: true },
-  rowan:   { jaw: 1.06, cheeks: 0.96, nose: 1.16, eye: 0.96, brow: -0.004, browWeight: 1.29, smile: .76 },
-  mira:    { jaw: 0.89, cheeks: 0.98, nose: 0.93, eye: 1.14, brow: 0.006, browWeight: .98, smile: .9 },
-  sable:   { jaw: 1.18, cheeks: 1.03, nose: 1.28, eye: 0.93, brow: -0.009, browWeight: 1.16, smile: .45, laughLines: true },
-  ferrin:  { jaw: 1.15, cheeks: 1.06, nose: 1.18, eye: 0.98, brow: -0.003, browWeight: 1.24, smile: .74 },
-  ember:   { jaw: 0.92, cheeks: 1.10, nose: 0.98, eye: 1.06, brow: 0.005, browWeight: 1.14, smile: 1.15 },
-  lumen:   { jaw: 0.96, cheeks: 0.99, nose: 1.06, eye: 1.10, brow: -0.001, browWeight: 1.02, smile: .55 },
-  tavi:    { jaw: 0.89, cheeks: 1.04, nose: 0.88, eye: 1.14, brow: 0.006, browWeight: 1.05, smile: .98 },
+  juniper: { jaw: .95, cheeks: 1.08, nose: .9, eye: 1.05, brow: .003, browWeight: 1.02, smile: 1.04, laughLines: true,
+    eyeWidth: .038, slant: .0014, lash: 1.12, lipWidth: .045, fullness: .91, browArc: 1.18 },
+  rowan: { jaw: 1.09, cheeks: .98, nose: 1.16, eye: .94, brow: -.003, browWeight: 1.32, smile: .76,
+    eyeWidth: .037, slant: .0036, lash: .68, lipWidth: .043, fullness: .79, browArc: .68, noseHeight: -.003 },
+  mira: { jaw: .86, cheeks: .99, nose: .92, eye: 1.09, brow: .006, browWeight: .95, smile: .93,
+    eyeWidth: .040, slant: .0066, lash: 1.27, lipWidth: .041, fullness: 1.05, browArc: 1.14 },
+  sable: { jaw: 1.18, cheeks: 1.04, nose: 1.28, eye: .91, brow: -.005, browWeight: 1.38, smile: .51, laughLines: true,
+    eyeWidth: .036, slant: -.0014, lash: .73, lipWidth: .042, fullness: .71, browArc: .92, noseHeight: -.005 },
+  ferrin: { jaw: 1.16, cheeks: 1.08, nose: 1.19, eye: .96, brow: -.003, browWeight: 1.32, smile: .73,
+    eyeWidth: .037, slant: .001, lash: .77, lipWidth: .047, fullness: .88, browArc: .72 },
+  ember: { jaw: .91, cheeks: 1.10, nose: 1.01, eye: 1.11, brow: .006, browWeight: 1.14, smile: 1.09,
+    eyeWidth: .038, slant: .0043, lash: 1.19, lipWidth: .044, fullness: 1.12, browArc: 1.23 },
+  lumen: { jaw: .93, cheeks: 1.00, nose: 1.06, eye: 1.06, brow: -.001, browWeight: 1.01, smile: .54,
+    eyeWidth: .037, slant: .0013, lash: 1.04, lipWidth: .039, fullness: .91, browArc: .85, noseHeight: -.002 },
+  tavi: { jaw: .88, cheeks: 1.06, nose: .9, eye: 1.21, brow: .006, browWeight: 1.08, smile: .99,
+    eyeWidth: .036, slant: .0028, lash: 1.02, lipWidth: .041, fullness: 1.03, noseHeight: .003 },
 } satisfies Record<string, FaceShape>;
 
 const headSections: [number, number, number, number][] = [
-  [0, 0.045, 0.056, 0.022], [0.026, 0.078, 0.085, 0.022], [0.065, 0.109, 0.112, 0.015],
+  [0, .023, .039, .031], [.026, .076, .087, .024], [.065, .109, .112, .015],
   [0.1, 0.125, 0.126, 0.013], [0.14, 0.141, 0.14, 0.005], [0.183, 0.153, 0.148, 0],
   [0.22, 0.156, 0.147, 0], [0.245, 0.155, 0.147, 0], [0.31, 0.143, 0.128, 0],
   [0.357, 0.111, 0.098, 0], [0.39, 0.051, 0.049, 0], [0.395, 0.003, 0.003, 0],
@@ -53,65 +68,96 @@ function sectionRadius(i: number, axis: number, t: number): number {
     + rise * s * t * (s * sectionTangent(i, axis) - t * sectionTangent(i + 1, axis));
 }
 
-/** A single closed surface with modeled eye sockets, cheekbones, jaw planes and warm painted skin. */
+/** Ring samples shared by the skull and the moving eyelids and lips. */
+function profile(shape: FaceShape, section: number, t: number) {
+  const a = headSections[section], b = headSections[Math.min(headSections.length - 1, section + 1)];
+  const y = MathUtils.lerp(a[0], b[0], t);
+  const jaw = (shape.jaw-1)*Math.exp(-((y-.061)**2)/.004);
+  const cheeks = (shape.cheeks-1)*Math.exp(-((y-.15)**2)/.002);
+  return { y, radius: sectionRadius(section,1,t)*(1+jaw+cheeks),
+    depth: sectionRadius(section,2,t), center: sectionRadius(section,3,t) };
+}
+
+function surface(shape: FaceShape, row: ReturnType<typeof profile>, x: number, cosine: number) {
+  const {y, center, depth} = row;
+  const front = Math.max(0,cosine);
+  const feature = (cx: number, cy: number, rx: number, ry: number) =>
+    Math.exp(-(((Math.abs(x)-cx)/rx)**2 + ((y-cy)/ry)**2))*front;
+  const tipY = .146 + (shape.noseHeight ?? 0);
+  const cheek = feature(.087,.151,.043,.032);
+  const socket = feature(.065,.203,.046,.024);
+  const arch = feature(.068,.233,.049,.019);
+  const chin = feature(0,.048,.059,.029);
+  const bridge = feature(0,.174,.020,.042);
+  const tip = feature(0,tipY,.020*shape.nose,.017);
+  const wing = feature(.018*shape.nose,tipY-.006,.011,.0095);
+  const nostril = feature(.014*shape.nose,tipY-.012,.0057,.0039);
+  const relief = shape.noseProjection ?? .004;
+  const lip = feature(0,.091,.043,.017);
+  const dimple = feature(.047,.096,.013,.013);
+  const philtrum = feature(.007,.115,.004,.012);
+  const crease = shape.laughLines ? feature(.047 - (y-.11)*.39,.109,.005,.018) : 0;
+  const eyeCrease = shape.laughLines ? feature(.103,.178+8*(Math.abs(x)-.103)**2,.019,.0048) : 0;
+  const hollow = feature(.066,.218,.041,.016);
+  const z = center + depth*cosine + .011*cheek - .004*dimple - .009*socket + .006*arch
+    + (.007+(shape.chinProjection ?? .001))*chin + (.013+relief*.24)*bridge
+    + (.023+relief*.65)*tip + (.011+relief*.22)*wing - .003*nostril
+    + .0015*philtrum - .004*lip - .001*crease;
+  const warm = cheek*.35 + tip*.24 + feature(.07,.19,.04,.017)*.08;
+  const shade = .90 + front*.10 + .065*chin + .077*tip - .15*socket - .55*nostril
+    - .14*hollow - .2*dimple - .14*crease - .21*eyeCrease - .16*feature(0,.126,.026,.007)
+    - .17*feature(0,.068,.029,.007) - .22*MathUtils.smoothstep(y,.24,.31);
+  return { z, warm, shade };
+}
+
+/** Depth at a front attachment point in head coordinates. */
+function sampleSkin(shape: FaceShape, x: number, y: number) {
+  let section = 0;
+  while (section < headSections.length-2 && headSections[section+1][0] < y) section++;
+  const row = profile(shape,section,(y-headSections[section][0])/(headSections[section+1][0]-headSections[section][0]));
+  return surface(shape,row,x,Math.sqrt(Math.max(0,1-(x/row.radius)**2)));
+}
+
+export function faceDepth(shape: FaceShape, x: number, y: number) {
+  return sampleSkin(shape,x,y).z;
+}
+
+/** A continuous face. Spend the most samples on the moving lids, nose and jaw,
+ * while the section under the cap needs just enough to round out the profile. */
 export function sculptFaceSkin(head: GroveFigureSculpt, skin: string, shape: FaceShape) {
   const geometry = new BufferGeometry();
   const positions: number[] = [], colors: number[] = [], indices: number[] = [];
   const base = new Color(skin), tint = new Color();
-  const width = 72, rowsPerSection = 6, steps = (headSections.length - 1) * rowsPerSection;
-  for (let row = 0; row <= steps; row++) {
-    const section = Math.floor(row / rowsPerSection);
-    const a = headSections[section], b = headSections[Math.min(headSections.length - 1, section + 1)];
-    const t = row % rowsPerSection / rowsPerSection;
-    const y = MathUtils.lerp(a[0], b[0], t);
-    const radius = sectionRadius(section, 1, t), depth = sectionRadius(section, 2, t), center = sectionRadius(section, 3, t);
-    const jaw = (shape.jaw - 1) * Math.exp(-((y - 0.062) ** 2) / 0.004);
-    const cheekWidth = (shape.cheeks - 1) * Math.exp(-((y - 0.15) ** 2) / 0.002);
-    for (let col = 0; col < width; col++) {
-      // Concentrate rings around the nose and sockets; the back of the skull is covered by hair.
-      const around = 2 * Math.PI * col / width;
-      const angle = around - 0.53 * Math.sin(around), front = Math.max(0, Math.cos(angle));
-      const x = Math.sin(angle) * radius * (1 + jaw + cheekWidth);
-      const feature = (cx: number, cy: number, rx: number, ry: number) =>
-        Math.exp(-(((Math.abs(x) - cx) / rx) ** 2 + ((y - cy) / ry) ** 2)) * front;
-      const cheek = feature(0.087, 0.151, 0.044, 0.033);
-      const socket = feature(0.066, 0.202, 0.048, 0.022);
-      const arch = feature(0.067, 0.231, 0.048, 0.022);
-      const chin = feature(0, 0.053, 0.057, 0.026);
-      const bridge = feature(0, 0.175, 0.022, 0.046);
-      const tip = feature(0, 0.146, 0.022 * shape.nose, 0.017);
-      const wing = feature(0.018 * shape.nose, 0.139, 0.012, 0.010);
-      const nostril = feature(0.014 * shape.nose, 0.134, 0.006, 0.004);
-      const noseRelief = shape.noseProjection ?? 0.005;
-      const lip = feature(0, 0.09, 0.042, 0.016);
-      const dimple = feature(0.046, 0.096, 0.012, 0.011);
-      // Shade the crease into the cheek. A raised stroke here casts an
-      // unwanted line of light when the head turns towards the sun.
-      const crease = shape.laughLines ? feature(.047 - (y - .11)*.39, .109, .005, .018) : 0;
-      const eyeCrease = shape.laughLines ? feature(.103, .178 + 8*(Math.abs(x) - .103)**2, .019, .0048) : 0;
-      const hollow = feature(0.066, 0.218, 0.041, 0.016);
-      const z = center + depth * Math.cos(angle) + 0.010 * cheek + 0.002 * lip - 0.003 * dimple - 0.008 * socket + 0.006 * arch
-        + (0.006 + (shape.chinProjection ?? 0)) * chin + (0.015 + noseRelief * 0.32) * bridge
-        + (0.024 + noseRelief * 0.78) * tip + (0.011 + noseRelief * 0.18) * wing - 0.003 * nostril;
-      positions.push(x, y, z);
-      const warm = cheek * 0.48 + tip * 0.45 + feature(0.07, 0.19, 0.04, 0.017) * 0.08;
-      const shade = 0.90 + front * 0.10 + 0.065 * chin + 0.085 * tip - 0.16 * socket - 0.54 * nostril
-        - 0.18 * hollow - 0.14 * dimple - 0.10 * crease - 0.20*eyeCrease - 0.12 * feature(0, 0.126, 0.024, 0.008)
-        - 0.16 * feature(0, 0.069, 0.026, 0.008) - 0.25 * MathUtils.smoothstep(y, 0.24, 0.31);
-      tint.copy(base).multiplyScalar(shade);
-      colors.push(tint.r * (1 + warm * 0.42), tint.g * (1 - warm * 0.7), tint.b * (1 - warm * 0.34));
-      if (row < steps) {
-        const i = row * width + col, j = row * width + (col + 1) % width;
-        indices.push(i, j, i + width, j, j + width, i + width);
+  const width = 68;
+  const subdivisions = [4,5,6,9,9,6,5,5,3,3,2];
+  let row = 0;
+  for (let section=0; section<subdivisions.length; section++) {
+    const segments = subdivisions[section];
+    const last = section === subdivisions.length-1;
+    for (let i=0; i<segments+(last ? 1 : 0); i++,row++) {
+      const ring = profile(shape,section,i/segments);
+      for (let col=0; col<width; col++) {
+        const around = 2*Math.PI*col/width;
+        const angle = around-.59*Math.sin(around);
+        const x = Math.sin(angle)*ring.radius;
+        const {z,warm,shade} = surface(shape,ring,x,Math.cos(angle));
+        positions.push(x,ring.y,z);
+        tint.copy(base).multiplyScalar(shade);
+        colors.push(tint.r*(1+warm*.42),tint.g*(1-warm*.7),tint.b*(1-warm*.34));
+        if (row) {
+          const a = (row-1)*width+col, b = (row-1)*width+(col+1)%width;
+          indices.push(a,b,a+width,b,b+width,a+width);
+        }
       }
     }
   }
-  for (let i = 1; i < width - 1; i++) indices.push(0, i + 1, i, steps * width, steps * width + i, steps * width + i + 1);
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  const last = (row-1)*width;
+  for (let i=1; i<width-1; i++) indices.push(0,i+1,i,last,last+i,last+i+1);
+  geometry.setAttribute('position', new Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors,3));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  head.append(geometry, '#ffffff');
+  head.append(geometry,'#ffffff');
 }
 
 /** The rolled ear rim surrounds a recessed concha and narrows into a soft lobe. */
@@ -132,16 +178,95 @@ export function sculptEar(head: GroveFigureSculpt, side: number, skin: string, b
   head.oval([side * 0.172, 0.153, 0.018], [0.007, 0.009, 0.006], skin);
 }
 
-/** A soft brush shape above the socket, with extra weight toward the nose. */
-export function sculptBrow(features: GroveFigureSculpt, side: number, height: number, color: string, elder: boolean, weight = 1) {
-  const lift = height - 0.20, thickness = (elder ? 0.011 : 0.008) * weight;
-  const curve: Point[] = [[0.028, lift + .004, .151], [.032, lift + .005, .151], [.047, lift + .009, .148],
-    [.065, lift + .012, .142], [.078, lift + .012, .136], [.093, lift + .009, .126], [.111, lift, .109]];
-  const taper = [.28, .85, 1, .92, .8, .52, .08];
-  features.fabric(curve.map(([x, y, z], i): Point[] => [
-    [side * x, y - thickness * taper[i], z], [side * x, y, z + 0.0025],
-    [side * x, y + thickness * taper[i] * 0.5, z],
-  ]), color);
+/** The first two coordinates stay attached to the painted surface, the
+ * third tags the feature and the last fades its movement into the skin. */
+export interface FaceVertex {
+  point: Point;
+  u: number;
+  v: number;
+  layer: number;
+  flex: number;
+  shut?: Point;
+}
+
+/** Most of a face is one-sided. Share every curved strip with the next row
+ * instead of paying for a second copy of every expression underneath it. */
+export function facePatch(features: GroveFigureSculpt, rig: FaceVertex[], rows: FaceVertex[][], tone: string,
+  skin?: FaceShape, distant?: number[]) {
+  const width = rows[0].length, height = rows.length;
+  const indices: number[] = [], positions: number[] = [];
+  const center = rows[Math.floor(height/2)];
+  const forward = (rows[height-1][0].point[0]-rows[0][0].point[0])
+    * (center[width-1].point[1]-center[0].point[1]) > 0;
+  for (const row of rows) for (const p of row) {
+    positions.push(...p.point);
+    rig.push(p);
+  }
+  const connect = (target:number[], base:number, across:number, down:number) => {
+    const at = (i:number,j:number) => base +
+      Math.round(i*(height-1)/down)*width + Math.round(j*(width-1)/across);
+    for (let i=1; i<=down; i++) for (let j=1; j<=across; j++) {
+      const a=at(i-1,j-1), b=at(i-1,j), c=at(i,j-1), d=at(i,j);
+      if (forward) target.push(a,c,b,b,c,d);
+      else target.push(a,b,c,b,d,c);
+    }
+  };
+  connect(indices,0,width-1,height-1);
+  // An eye is a few pixels wide at ten metres. Preserve both corners
+  // and its centre line. Neither rim can merge with the moving iris.
+  if (distant && height>4 && rows[0][0].layer!==6) {
+    connect(distant,features.vertexCount,width>3 ? 2 : 1,6);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position',new Float32BufferAttribute(positions,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const n = geometry.getAttribute('normal');
+  // The whole first and last columns of the cornea collapse into a point.
+  // Give their unused corners the same normal as the adjacent columns.
+  if (rows[0][0].layer===1) {
+    for (const [edge,near] of [[0,width],[(height-1)*width,(height-2)*width]]) {
+      for (let i=0;i<width;i++) n.setXYZ(edge+i,n.getX(near+i),n.getY(near+i),n.getZ(near+i));
+    }
+  }
+  if (skin) {
+    // Sample the face's own pigment and slope at the outer edge. The
+    // moving inner roll transitions into that exact surface at the seam.
+    const tint: number[] = [];
+    for (let i=0;i<n.count;i++) {
+      const x=positions[3*i], y=positions[3*i+1]+.204;
+      const {z,shade,warm} = sampleSkin(skin,x,y);
+      const roll = .18*rows[Math.floor(i/width)][i%width].flex;
+      const ax = (z-faceDepth(skin,x+.0015,y))/.0015 + roll*n.getX(i);
+      const ay = (z-faceDepth(skin,x,y+.0015))/.0015 + roll*n.getY(i);
+      const az = 1+roll*n.getZ(i), length = Math.hypot(ax,ay,az);
+      n.setXYZ(i,ax/length,ay/length,az/length);
+      tint.push(shade*(1+warm*.42),shade*(1-warm*.7),shade*(1-warm*.34));
+    }
+    geometry.setAttribute('color',new Float32BufferAttribute(tint,3));
+  }
+  features.append(geometry,tone);
+}
+
+/** Arch and feather the brow over the forehead. Its inner edge sinks into
+ * the upper socket, with a narrower lifted tail over the temple. */
+export function sculptBrow(features: GroveFigureSculpt, side: number, height: number, color: string, elder: boolean,
+  weight = 1, shape: FaceShape = faceShapes.juniper, rig: FaceVertex[] = [], distant?:number[]) {
+  const thickness = (elder ? .0091 : .0072)*weight;
+  const rows: FaceVertex[][] = [];
+  for (let i=0; i<=15; i++) {
+    const t = i/15, arch = Math.sin(Math.PI*(t**1.21));
+    const x = side*(.025+.088*t);
+    const y = height-.204 + .0024 + .012*(shape.browArc ?? 1)*arch + t*(elder ? -.007 : -.0045);
+    const taper = (.08+.92*Math.sin(Math.PI*t)**.41)*(1.36-.89*t);
+    rows.push([-1,-.42,.12,.64,1].map(v=>{
+      const across = x+side*.0016*v*taper;
+      const h = y+v*thickness*taper;
+      const z = faceDepth(shape,across,h+.204);
+      return {point:[across,h,z+.00085+.0036*(1-v*v)*taper],layer:0,u:t,v,flex:1};
+    }));
+  }
+  facePatch(features,rig,rows,color,shape,distant);
 }
 
 export interface Eyelid {
@@ -151,31 +276,87 @@ export interface Eyelid {
   end: number;
 }
 
-/** The iris is painted on this curved opening. Moving the lids clips the iris to
- * the eye instead of squeezing a stack of spheres out through the lash line. */
-export function sculptEye(features: GroveFigureSculpt, side: number, shape: FaceShape, blush: string): Eyelid {
-  const surface = (u: number, v: number, relief = 0): Point => {
-    const arch = Math.max(0, 1 - u * u) ** .82;
-    const across = .065 + .0375 * u;
-    const lift = (v >= 0 ? .020 : .0145) * shape.eye;
-    return [side * across, .002 * u + v * arch * lift,
-      .142 - .0195 * u - .009 * u * u + .009 * arch * (1 - v * v) + relief];
-  };
-  const opening: Point[][] = [], lash: Point[][] = [], lower: Point[][] = [];
-  for (let i = 0; i <= 24; i++) {
-    const u = i / 12 - 1;
-    const top = surface(u, 1, .0021), bottom = surface(u, -1, .0002);
-    const taper = .14 + (1 - u * u) ** .52 * (.81 + u * .37);
-    opening.push([-1, -.64, -.32, 0, .32, .64, 1].map(v => surface(u, v)));
-    lash.push([[top[0], top[1] - .0015 * taper, top[2]], [top[0], top[1] + .0068 * taper, top[2] + .0008]]);
-    lower.push([bottom, [bottom[0], bottom[1] - .0033 * taper, bottom[2] - .0015]]);
-  }
+/** Each upper and lower lid has its own rim and volume, with a crease that
+ * opens up when the eye shuts. The two shells close on the same curved line. */
+export function sculptEye(features: GroveFigureSculpt, side: number, shape: FaceShape, blush: string,
+  skin = blush, rig: FaceVertex[] = [], distant?:number[]): Eyelid {
+  const span = shape.eyeWidth ?? .0375, slant = shape.slant ?? .003;
+  const lash = shape.lash ?? 1;
   const white = features.vertexCount;
-  features.fabric(opening, '#fff3dd');
+  const opening: FaceVertex[][] = [], upper: FaceVertex[][] = [], lower: FaceVertex[][] = [];
+  const ink: FaceVertex[][] = [], water: FaceVertex[][] = [];
+  // Move more samples towards the tear duct and the outer junction.
+  for (let i=0; i<=22; i++) {
+    // Join the upper and lower rolls exactly at the terminal vertices.
+    const u = Math.sin((i/22-.5)*Math.PI);
+    const arch = (1-u*u)**.89, x = (.065+u*span)*side;
+    const line = slant*u;
+    const shut = line - .0045*arch;
+    const depth = .151*Math.sqrt(1-(x/.162)**2)+.0035;
+    const dome = .0081*arch;
+    const top = line + shape.eye*(.0184-.0018*u)*arch;
+    const bottom = line - shape.eye*(.0146+.0018*u)*arch;
+    const seam: Point = [x,shut,depth+dome*.91];
+    opening.push([-1,-.64,-.29,.025,.37,.72,1].map(v=>({
+      point:[x,line+(v>0 ? top-line : line-bottom)*v,depth+dome*(1-v*v)],
+      shut:seam, u, v, layer:1, flex:1,
+    })));
+    for (const sign of [-1,1]) {
+      const up = sign === 1;
+      const y = up ? top : bottom;
+      const intoCheek = line + sign*(up ? .034 : .0255)*arch**.76;
+      const endX = x+.010*side*u;
+      const endZ = faceDepth(shape,endX,.204+intoCheek)-.004;
+      const edge = (t: number, startY: number, startZ: number): Point => [
+        x+(endX-x)*t,
+        MathUtils.lerp(startY,intoCheek,t),
+        MathUtils.lerp(startZ,endZ,t) + Math.sin(Math.PI*t)*(.0016+.0014*arch),
+      ];
+      const fold = up ? [0,.26,.52,.78,1] : [0,.33,.67,1];
+      (up ? upper : lower).push(fold.map(t=>({
+        point: edge(t,y,depth+.0001), shut:edge(t,shut,seam[2]+.0001),
+        u,v:t,layer:up ? 3 : 4,flex:1-t,
+      })));
+    }
+    const taper = (.025+.975*arch**.47)*(.95+.35*u);
+    ink.push([-.001,.0022,.0044].map((h,j)=>({
+      point: [x,top+h*taper*lash,depth+.0022+.0008*(j===1 ? 1 : 0)],
+      shut: [x,shut+h*taper*lash*.85,seam[2]+.0022+.0008*(j===1 ? 1 : 0)],
+      u,v:j/2,layer:5,flex:1,
+    })));
+    water.push([0,-.0026].map((h,j)=>({
+      point:[x,bottom+h*taper,depth+.0011],
+      shut:[x,shut+h*taper,seam[2]+.0011],
+      u,v:j,layer:6,flex:1,
+    })));
+  }
+  facePatch(features,rig,opening,'#fff4e7',undefined,distant);
   const lid = features.vertexCount;
-  lash.push([[side * .108, .007, .107], [side * .108, .0072, .107]]);
-  features.fabric(lash, '#412425');
+  facePatch(features,rig,upper,skin,shape,distant);
+  facePatch(features,rig,ink,'#382027',undefined,distant);
+  // A tapered brush flick turns up beyond the corner. Its base is the last
+  // part of the moving lash line, so the point never detaches on a blink.
+  if (lash > .8) for (const j of [17,19]) {
+    const mid = ink[j][1];
+    const center = (a: Point,b: Point): Point => [a[0],MathUtils.lerp(a[1],b[1],.33),a[2]];
+    const base = ink[j].map(s=>({...s,point:center(s.point,mid.point),shut:center(s.shut!,mid.shut!)}));
+    const flick = [base];
+    for (const t of [.38,.74,1]) {
+      flick.push(base.map((sample,k)=>{
+        const x = sample.point[0] + side*(j===17 ? .0053 : .0073)*lash*t;
+        const y = slant + (j===17 ? .0114 : .0052)*shape.eye + k*.0001;
+        const z = faceDepth(shape,x,y+.204)+.0009;
+        const pull = (p: Point,goal=y): Point => [
+          x,MathUtils.lerp(p[1],goal,t)-.00065*Math.sin(t*Math.PI),
+          MathUtils.lerp(p[2],z,t)+.0017*Math.sin(t*Math.PI),
+        ];
+        return {...sample,point:pull(sample.point),shut:pull(sample.shut,slant+(j===17?.0048:.003)+k*.0001),flex:1-t};
+      }));
+    }
+    facePatch(features,rig,flick,'#382027');
+  }
   const lowerStart = features.vertexCount;
-  features.fabric(lower, blush);
-  return { white, lid, lower: lowerStart, end: features.vertexCount };
+  facePatch(features,rig,lower,skin,shape,distant);
+  facePatch(features,rig,water,blush,shape);
+  return { white, lid, lower:lowerStart, end:features.vertexCount };
 }

@@ -205,10 +205,12 @@ export function createMosslightBeds(nearPath: (x: number, z: number) => boolean,
   [3.8, 0.6, 1.35], [-3.968, 0.496, 1.43], [4.464, -1.86, 1.4], [-18.4, -5.2, 1.1]];
   const exclude = (x: number, z: number) => overlapsSpring(x, z) ||
     reserves.some(([cx, cz, radius]) => Math.hypot(x - cx, z - cz) < radius);
+  const jade = makeMooncaps(), lilac = makeMooncaps(true);
+  jade.userData.reflectInPond = lilac.userData.reflectInPond = true;
   return createPocketBeds([
     { name: 'Painted wood ferns', geometry: makeWoodFern(), count: 225, drifts: floor, scale: [0.62, 1.58] },
-    { name: 'Jade mooncaps', geometry: makeMooncaps(), count: 61, drifts: caps, scale: [0.62, 1.33] },
-    { name: 'Amethyst mooncaps', geometry: makeMooncaps(true), count: 32, drifts: caps, scale: [0.57, 1.02] },
+    { name: 'Jade mooncaps', geometry: jade, count: 61, drifts: caps, scale: [0.62, 1.33] },
+    { name: 'Amethyst mooncaps', geometry: lilac, count: 32, drifts: caps, scale: [0.57, 1.02] },
     { name: 'Moth orchids', geometry: makeMothOrchid(), count: 158, drifts: orchids, scale: [0.83, 1.27] },
   ], nearPath, clock, 8472, exclude);
 }

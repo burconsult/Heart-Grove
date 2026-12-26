@@ -1,5 +1,6 @@
+import { planting } from './VisiblePlants';
 import { season } from './Season';
-import { CanvasTexture, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Vector2 } from 'three';
+import { CanvasTexture, Color, type InstancedMesh, Matrix4, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Vector2 } from 'three';
 import type { GameSceneId } from './regions/types';
 import type { GardenRestoration } from './GardenRestoration';
 import { paintBankCover } from './BankGroundcover';
@@ -169,8 +170,15 @@ export function paintValleyGround(id: GameSceneId, center: Vector2) {
   mask.scale(.5, .5);
   mask.lineCap = mask.lineJoin = 'round';
   mask.lineWidth = ctx.lineWidth;
+  mask.strokeStyle='#ff0000';
   mask.stroke(path);
+  const trailMask = new CanvasTexture(paths);
   const pixels = mask.getImageData(0, 0, width, width).data;
+  // Preserve the exact CPU stroke above. On the GPU red carries the
+  // trail, leaving green and blue for the two tones of mushroom light.
+  mask.globalCompositeOperation = 'destination-over';
+  mask.fillStyle = '#000';
+  mask.fillRect(0,0,size,size);
   const inPath = (x: number, y: number) => {
     if (x < 0 || y < 0 || x >= size || y >= size) return false;
     const alpha = pixels[4 * (Math.floor(y / 2) * width + Math.floor(x / 2)) + 3];
@@ -218,7 +226,9 @@ export function paintValleyGround(id: GameSceneId, center: Vector2) {
     cover.shadeRoots(7.19, -4.09, 3.1, 2.3, 1);
   }
   if (id === 'cinder_meadow') cover.shadeRoots(-8.65,-6.95,3.3,2.3,1);
-  texture.addEventListener('dispose', () => { grain.dispose(); cover.texture.dispose(); cover.shade.dispose(); });
+  texture.addEventListener('dispose', () => {
+    grain.dispose(); trailMask.dispose(); cover.texture.dispose(); cover.shade.dispose();
+  });
   let beds: GardenRestoration | undefined;
   const warmth = {value: 0};
   let wind = {value: 0};
@@ -227,6 +237,49 @@ export function paintValleyGround(id: GameSceneId, center: Vector2) {
     follow(clock: {value: number}, restoration?: GardenRestoration) { wind = clock; beds = restoration; },
     texture,
     shadeRoots: cover.shadeRoots,
+    lightCaps(caps: InstancedMesh) {
+      // Repaint only when the planting density changes. The mesh's live
+      // instance buffer may have already been compacted by the camera.
+      const roots = planting(caps), placement = new Matrix4();
+      const capColor = new Color();
+      mask.save();
+      mask.globalCompositeOperation = 'source-over';
+      mask.fillStyle = '#000';
+      mask.fillRect(0,0,size,size);
+      mask.stroke(path);
+      mask.globalCompositeOperation = 'lighter';
+      for (let i=0; i<caps.count; i++) {
+        roots.getMatrixAt(i,placement);
+        const m = placement.elements;
+        const [x,y] = project([m[12],m[14]]);
+        const r = (.29 + placement.getMaxScaleOnAxis()*.46)*size/coverage;
+        const glow = mask.createRadialGradient(x,y,0,x,y,r);
+        const lilac = roots.getColorAt(i,capColor).r > .6;
+        glow.addColorStop(0,lilac ? '#0000ffa7' : '#00ff00ba');
+        glow.addColorStop(.4,lilac ? '#0000ff5a' : '#00ff005c');
+        glow.addColorStop(1,'#00000000');
+        mask.fillStyle=glow;
+        mask.fillRect(x-r,y-r,2*r,2*r);
+      }
+      // Spend the unused alpha channel on contact directly under the
+      // stipe, slightly offset from the glowing bell. Keep RGB intact.
+      mask.globalCompositeOperation = 'destination-out';
+      for (let i=0; i<caps.count; i++) {
+        roots.getMatrixAt(i,placement);
+        const m = placement.elements;
+        const [x,y] = project([m[12]-.042*m[0],m[14]-.042*m[2]]);
+        const r = Math.max(2.8, .205*placement.getMaxScaleOnAxis()*size/coverage);
+        const foot = mask.createRadialGradient(x,y,0,x,y,r);
+        foot.addColorStop(0,'#000000e6');
+        foot.addColorStop(.42,'#00000099');
+        foot.addColorStop(1,'#00000000');
+        mask.fillStyle=foot;
+        mask.fillRect(x-r,y-r,2*r,2*r);
+      }
+      mask.restore();
+      trailMask.needsUpdate = true;
+    },
+    routes: trails[id],
     nearPath(x: number, z: number) {
       return inPath(...project([x, z]));
     },
@@ -242,6 +295,7 @@ export function paintValleyGround(id: GameSceneId, center: Vector2) {
           shader.uniforms.fronts = { value: beds.fronts };
           shader.fragmentShader = 'uniform vec2 sites[3]; uniform vec3 fronts[3];\n' + shader.fragmentShader;
         }
+        shader.uniforms.trailMask = {value:trailMask};
         shader.uniforms.bankCover = {value:cover.texture};
         shader.uniforms.bankShade = {value:cover.shade};
         shader.uniforms.valleyPaint = { value: texture };
@@ -252,13 +306,17 @@ export function paintValleyGround(id: GameSceneId, center: Vector2) {
           vBank = bankBlend; vEdge = edgeDistance;
           vMeadowUv = ((modelMatrix * vec4(transformed, 1.0)).xz - valleyOrigin) / ${coverage.toFixed(1)} + 0.5;
         `);
-        shader.fragmentShader = 'uniform float warmth, wind, tide; varying vec2 vMeadowUv; varying float vBank, vEdge;\nuniform sampler2D valleyPaint, bankCover, bankShade;\n' + shader.fragmentShader;
+        shader.fragmentShader = 'uniform float warmth, wind, tide; varying vec2 vMeadowUv; varying float vBank, vEdge;\nuniform sampler2D valleyPaint, bankCover, bankShade, trailMask;\n' + shader.fragmentShader;
         shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
           #include <color_fragment>
           vec3 meadow = texture2D(valleyPaint, vMeadowUv).rgb;
           vec2 land = (vMeadowUv - 0.5) * ${coverage.toFixed(1)};
           float wash = texture2D(bankCover, land / 19.0).r;
           float scatter = texture2D(bankCover, land / 3.7 + wash * 0.34).r;
+          // Sample the same swept path that keeps planting off the trail.
+          // The crumbled shoulder is intentionally softer than its center.
+          vec2 crumble = (vec2(wash,scatter)-.54)*.019;
+          float path = texture2D(trailMask,vMeadowUv+crumble,1.6).r;
           float sweep = sin(land.x*0.27+land.y*0.11+1.8*sin(land.y*0.14)+wash*1.36);
           vec3 cover = vColor.rgb * (0.48 + 0.47*wash + 0.43*scatter + 0.07*sweep);
           ${id === 'cinder_meadow' ? `float fallow=smoothstep(-0.57,0.3,sweep+wash*0.5);
@@ -274,6 +332,8 @@ export function paintValleyGround(id: GameSceneId, center: Vector2) {
           meadow *= mix(vec3(.73,.83,.97),vec3(1.48,1.29,1.05),dapple);
           float roots = texture2D(bankShade,land/180.0+0.5).r;
           diffuseColor.rgb = mix(meadow * (0.89 + diffuse * 0.75), cover, vBank) * (0.50+0.50*roots);
+          diffuseColor.rgb *= mix(vec3(.89,.94,.915),vec3(1.08,1.025,.94),path);
+          diffuseColor.rgb *= 1.-.165*path*(1.-path)*4.;
           float spring = warmth;
           float glint = .0;
           ${beds ? `
@@ -304,8 +364,9 @@ export function paintValleyGround(id: GameSceneId, center: Vector2) {
           ${id==='cinder_meadow'?`
           float advance = tide-(land.x+20.)*.016-.045*sin(land.y*.68)-scatter*.046;
           float leaf = smoothstep(.0,.105,advance)*step(.001,tide);
-          vec3 velvet = vec3(.115,.345,.066)*(.56+wash*.4+scatter*.42)*(.73+.51*dapple);
-          diffuseColor.rgb=mix(diffuseColor.rgb,velvet,leaf*(.44+.47*smoothstep(.19,.54,diffuseColor.g/max(.01,diffuseColor.r))));
+          vec3 velvet = mix(vec3(.059,.175,.042),vec3(.214,.323,.069),smoothstep(-.75,1.1,sweep));
+          velvet *= (.38 + wash*.5 + scatter*.51) * (.67+.61*dapple) * (.36+.64*roots);
+          diffuseColor.rgb=mix(diffuseColor.rgb,velvet,leaf*(.76+.2*gap)*(1.-.938*path));
           diffuseColor.rgb+=vec3(.61,.85,.14)*leaf*(1.-leaf);`:''}
           ${id==='cloudmill_ridge'?`
           float rush = tide-(land.x+20.)*.018-.04*sin(land.y*.53);
@@ -314,11 +375,25 @@ export function paintValleyGround(id: GameSceneId, center: Vector2) {
         shader.uniforms.meadowGrain = { value: grain };
         shader.fragmentShader = 'uniform sampler2D meadowGrain;\n' + shader.fragmentShader.replace(
             '#include <roughnessmap_fragment>', `
-            diffuseColor.rgb *= 0.64 + 0.72 * texture2D(meadowGrain, vMeadowUv * 24.0).r;
-              #include <roughnessmap_fragment>
+            float straw = texture2D(meadowGrain,vMeadowUv*24.).r;
+            diffuseColor.rgb *= .64+.72*straw;
+            #include <roughnessmap_fragment>
+            // Finer grains on the walked trail are burnished, while grass
+            // and the raised shoulder break up its broad reflection.
+            float tread = path*(1.-vBank)*(.89+.21*(wash-.5)+.16*(scatter-.5));
+            roughnessFactor = clamp(roughnessFactor-.23*tread+.32*(.5-straw),.59,1.);
             `);
         if (beds) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
           outgoingLight += returnedLight * (.24+.21*gap);
+          ${id === 'mosslight_hollow' ? `
+          vec3 choir = texture2D(trailMask,vMeadowUv).gba;
+          float fromPool = length(land);
+          float awake = smoothstep(.015,.175,tide-.032*fromPool);
+          float pulse = .73+.24*cos(wind*1.45-fromPool+.16);
+          vec3 glow = choir.x*vec3(.018,.35,.305) + choir.y*vec3(.235,.081,.31);
+          outgoingLight += glow * awake * pulse * (.64+scatter);
+          outgoingLight *= 1.-.82*(1.-choir.z)*awake;
+          ` : ''}
           #include <opaque_fragment>`);
         if (distant) {
           shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `

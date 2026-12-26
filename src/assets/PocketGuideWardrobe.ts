@@ -1,3 +1,4 @@
+import { meadowChime, waterIris } from './KeeperCraft';
 import { GroveFigureSculpt, type Point } from './GroveFigureSculpt';
 import { sewApronStraps } from './GuideTailoring';
 import { sewMotif } from './WardrobeMotifs';
@@ -12,6 +13,15 @@ function ferrinApron(body: GroveFigureSculpt) {
   body.shell([[.902,.17,.152],[.91,.171,.152]], '#ba8051');
   body.oval([0,.923,.153], [.03,.024,.007], trim);
   body.oval([0,.923,.159], [.019,.015,.004], '#68493a');
+  // The brass gate key in Ferrin's journal hangs from a leather belt loop.
+  body.fabric([[[.055,.946,.14],[.077,.946,.132]],[[.055,.9,.15],[.077,.9,.14]],
+    [[.057,.88,.14],[.077,.88,.131]]],'#965232');
+  body.oval([.065,.924,.149],[.006,.006,.004],'#d4995a');
+  body.stroke(Array.from({length:17},(_,i):Point=>[.067+.02*Math.sin(i*Math.PI/8),
+    .865+.02*Math.cos(i*Math.PI/8),.144]),.0049,'#f0bb60');
+  body.stroke([[.067,.847,.145],[.078,.782,.144]],.0056,'#dda552');
+  body.stroke([[.074,.802,.144],[.057,.8,.148],[.058,.791,.148]],.005,'#e3ab5b');
+  body.stroke([[.078,.783,.144],[.06,.781,.148]],.005,'#f1be71');
   body.panel([[0.815, 0.135, 0.144, 0.087], [0.928, 0.116, 0.141, 0.094],
   [1.045, 0.109, 0.141, 0.100], [1.17, 0.105, 0.152, 0.107]], cloth);
   sewMotif(body, 'lotus', (u, v) => {
@@ -38,8 +48,9 @@ function ferrinApron(body: GroveFigureSculpt) {
   body.panel([[1.035, 0.046, 0.149, 0.139, 0.018], [1.069, 0.059, 0.154, 0.143], [1.117, 0.058, 0.154, 0.145]], '#608783');
   body.stroke([[-.055,1.116,.15],[0,1.115,.157],[.055,1.116,.15]], .003, pale);
   for (const side of [-1,1]) {
-    body.stroke([[side*.127,.83,.096],[side*.112,.916,.105],[side*.107,1.056,.107],
+    body.stroke([[side*.112,.916,.105],[side*.107,1.056,.107],
       [side*.1,1.166,.117]],.0038, '#85b1a9');
+    body.stroke([[side*.055,1.11,.149],[side*.054,1.074,.147],[side*.045,1.045,.146],[0,1.034,.152]],.0022,'#7fb8a5');
   }
   body.shell([[1.25, 0.123, 0.102], [1.284, 0.109, 0.093], [1.31, 0.083, 0.078]], '#ddc192');
 }
@@ -114,7 +125,17 @@ function lumenMantle(body: GroveFigureSculpt) {
   for (const side of [-1, 1]) {
     body.stroke([[side * 0.083, 1.214, 0.143], [side * 0.05, 1.182, 0.164], [0, 1.155, 0.177]], 0.005, trim);
   }
-  body.oval([0, 1.15, 0.18], [0.022, 0.031, 0.009], '#a3c6ac');
+  // Lumen carries the mooncap vial on the same cord as the festival pin.
+  const at:Point=[0,0,.174];
+  body.stroke([[0,1.16,.176],[.01,1.148,.176],[0,1.136,.176],[-.01,1.148,.176],[0,1.16,.176]],.0037,trim);
+  body.shell([[1.112,.011,.011],[1.138,.012,.012]],'#996042',at,0,12);
+  body.shell([[1.054,.012,.012],[1.06,.023,.023],[1.092,.026,.026],[1.114,.014,.014],
+    [1.124,.014,.014]],'#6faaab',at,0,14);
+  for(const [h,r] of [[1.119,.017],[1.059,.024]]) body.shell([[h-.003,r,r],[h+.003,r,r]],trim,at,0,14);
+  for(const [u,h] of [[.004,1.076],[-.013,1.082],[.009,1.09],[-.006,1.068]]) {
+    body.oval([u,h,.197-u*u*11],[.0038,.0038,.0034],'#feebb9');
+  }
+  body.stroke([[-.005,1.11,.189],[-.011,1.095,.197],[-.013,1.085,.197]],.0017,'#ccf0d2');
 }
 
 function taviHarness(body: GroveFigureSculpt) {
@@ -147,10 +168,24 @@ function taviHarness(body: GroveFigureSculpt) {
       [[side * 0.368, 1.324, -0.184], [side * 0.331, 1.346, -0.182]]], '#699aaf');
   }
   body.shell([[1.248, 0.144, 0.111], [1.28, 0.127, 0.097], [1.312, 0.098, 0.087]], '#6d9cab');
-  body.fabric([[[.009,1.239,.158],[.043,1.24,.154]], [[.016,1.187,.167],[.057,1.19,.163]],
-    [[.022,1.134,.17],[.047,1.154,.172]]], '#84b3c1');
-  body.oval([-0.13, 0.864, 0.082], [0.074, 0.086, 0.045], strap);
-  for (let i = 0; i < 3; i++) body.limb([-0.157 + i * 0.021, 0.887, 0.124], [-0.173 + i * 0.028, 0.962 + i * 0.008, 0.125], 0.006, 0.009, buckle);
+  // Tavi's pennant is cut from the same faded sail as the glider panels.
+  body.fabric([[[-.02,1.246,.161],[.003,1.247,.168],[.028,1.247,.161]],
+    [[-.012,1.171,.176],[.017,1.175,.182],[.047,1.177,.175]],
+    [[.008,1.096,.182],[.033,1.126,.185],[.059,1.11,.176]]], '#5da5c5');
+  body.fabric([[[-.001,1.143,.181],[.014,1.159,.186],[.05,1.169,.179]],
+    [[.001,1.134,.182],[.017,1.15,.187],[.052,1.161,.18]]],'#f3d797');
+  body.oval([-.132,.849,.087],[.071,.079,.042],strap,[0,-.43,0]);
+  for (let i=0;i<3;i++) {
+    const a:Point=[-.16+i*.021,.868,.119+i*.006];
+    const b:Point=[-.182+i*.033,.957+i*.006,.115+i*.011];
+    body.limb(a,b,.006,.008,buckle);
+    body.oval(b,[.008,.006,.008],'#f2c373');
+  }
+  body.fabric([[[-.189,.895,.095],[-.137,.893,.14],[-.082,.906,.15]],
+    [[-.183,.831,.099],[-.14,.819,.144],[-.087,.837,.149]],
+    [[-.167,.8,.116],[-.132,.783,.13],[-.094,.799,.141]]],'#91523a');
+  body.stroke([[-.189,.895,.095],[-.137,.893,.14],[-.082,.906,.15]],.0048,'#e0a955');
+  body.oval([-.136,.855,.141],[.014,.014,.006],buckle);
 }
 
 function bell(sculpt: GroveFigureSculpt, at: Point, radius: number) {
@@ -165,27 +200,31 @@ export const sculptPocketClothes = { ferrin: ferrinApron, ember: emberShawl, lum
 export function sculptPocketEquipment(id: PocketGuideId, arm: GroveFigureSculpt) {
   const x = -0.077, z = 0.125;
   if (id === 'ferrin') {
-    arm.stroke([[x + 0.03, -1.215, z], [x + 0.01, -0.82, z], [x, -0.39, z], [x - 0.023, 0.144, z], [x - 0.047, 0.365, z]], 0.014, '#976e46');
-    const iris = '#aaa0c5';
-    arm.oval([x - 0.05, 0.239, z], [0.018, 0.115, 0.012], '#648363', [0.03, 0, 0.32]);
-    arm.oval([x - 0.024, 0.269, z], [0.016, 0.077, 0.009], '#8d9c71', [0.14, 0, -0.33]);
-    for (let i = 0; i < 3; i++) {
-      const a = i / 3 * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a);
-      arm.oval([x - 0.047 + dx * 0.025, 0.371, z + dz * 0.027], [0.026, 0.039, 0.018], iris, [dz * 0.76, a, -dx * 0.76]);
-      arm.oval([x - 0.047 + dx * 0.014, 0.401, z + dz * 0.012], [0.017, 0.041, 0.014], '#9188b5', [dz * 0.18, a, -dx * 0.18]);
-    }
+    waterIris(arm);
   } else if (id === 'ember') {
-    arm.stroke([[x - 0.026, -0.516, z], [x - 0.038, -0.447, z], [x, -0.381, z], [x + 0.035, -0.446, z], [x + 0.019, -0.514, z]], 0.008, '#845a3b');
-    bell(arm, [x, -0.494, z], 0.064);
+    meadowChime(arm);
   } else if (id === 'lumen') {
-    const brass = '#98875a', moss = '#526454';
-    arm.stroke([[x - 0.087, -0.564, z], [x - 0.073, -0.474, z], [x, -0.398, z], [x + 0.064, -0.473, z], [x + 0.086, -0.564, z]], 0.009, brass);
-    arm.shell([[-0.822, 0.058, 0.057], [-0.797, 0.09, 0.087], [-0.777, 0.088, 0.085]], moss, [x, 0, z]);
-    arm.shell([[-0.578, 0.088, 0.086], [-0.564, 0.096, 0.091], [-0.543, 0.074, 0.073], [-0.526, 0.032, 0.03]], brass, [x, 0, z], 0.015);
-    for (let i = 0; i < 5; i++) {
-      const a = i / 5 * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a);
-      arm.stroke([[x + dx * 0.077, -0.788, z + dz * 0.074], [x + dx * 0.096, -0.69, z + dz * 0.092], [x + dx * 0.078, -0.565, z + dz * 0.074]], 0.0055, brass);
+    const brass = '#b08348', moss = '#39594c', gold='#f5c875';
+    arm.stroke([[x-.087,-.566,z],[x-.073,-.469,z],[x-.036,-.404,z],[x,-.394,z],
+      [x+.036,-.404,z],[x+.073,-.469,z],[x+.087,-.566,z]],.0074,brass);
+    arm.shell([[-.822,.052,.051],[-.808,.067,.067],[-.802,.087,.087],[-.783,.086,.086],[-.771,.075,.075]],moss,[x,0,z]);
+    arm.shell([[-.579,.088,.088],[-.565,.092,.092],[-.548,.076,.076],
+      [-.523,.042,.042],[-.512,.019,.019]],moss,[x,0,z],.025);
+    for (const [h,r] of [[-.808,.077],[-.786,.091],[-.571,.097],[-.549,.081],[-.521,.041]]) {
+      arm.shell([[h-.005,r-.004,r-.004],[h-.003,r,r],[h+.003,r,r],[h+.005,r-.004,r-.004]],brass,[x,0,z]);
     }
+    for (let i = 0; i < 5; i++) {
+      const a = (i+.5)*Math.PI*2/5;
+      const p = (r:number,h:number,u=0):Point => [x+Math.sin(a+u)*r,h,z+Math.cos(a+u)*r];
+      arm.stroke([p(.078,-.788),p(.095,-.69),p(.078,-.565)],.0046,brass);
+      arm.stroke([p(.084,-.753),p(.074,-.773,.57),p(.084,-.753,1.256)],.003,brass);
+      arm.stroke([p(.085,-.608),p(.083,-.581,.61),p(.085,-.608,1.256)],.003,brass);
+      arm.oval(p(.095,-.572),[.008,.012,.008],gold);
+      arm.oval(p(.085,-.61),[.006,.009,.006],'#87b998');
+      arm.stroke([p(.081,-.55),p(.047,-.523),p(.019,-.511)],.003,brass);
+      arm.oval(p(.063,-.772,.34),[.011,.017,.008],'#7a9d5b',[.26,a+.34,.68]);
+    }
+    arm.oval([x,-.51,z],[.014,.017,.014],gold);
     for (const [dx, dy, dz] of sporeCaps) {
       arm.limb([x + dx * 0.6, -0.786, z + dz * 0.6], [x + dx, dy, z + dz], 0.008, 0.006, '#cfcd9c');
     }
@@ -197,9 +236,17 @@ const sporeCaps = [[-0.032, -0.658, -0.008, 0.038], [0.021, -0.709, 0.019, 0.035
 export function sculptSporeLanternCaps() {
   const fungi = new GroveFigureSculpt();
   for (const [dx, dy, dz, radius] of sporeCaps) {
-    fungi.shell([[0, radius, radius], [radius * 0.45, radius * 0.93, radius * 0.93],
-    [radius * 0.73, radius * 0.47, radius * 0.47], [radius * 0.8, radius * 0.12, radius * 0.12]],
-      '#c8ebce', [dx - 0.077, dy, dz + 0.125]);
+    const at:Point=[dx-.077,dy,dz+.125];
+    fungi.shell([[0,radius,radius],[radius*.19,radius*.97,radius*.97],
+      [radius*.55,radius*.72,radius*.72],[radius*.74,radius*.36,radius*.36],[radius*.8,radius*.09,radius*.09]],
+      '#57bf99',at,.034,16);
+    fungi.shell([[-.005,.52*radius,.52*radius],[-.002,radius,radius],[.002,radius,radius]],'#ffdab0',at,.05,16);
+    for(let i=0;i<6;i++) {
+      const a=i*Math.PI/3;
+      const r=radius*(i%2 ? .79 : .54);
+      fungi.oval([at[0]+r*Math.sin(a),dy+radius*(i%2 ? .46 : .656),at[2]+r*Math.cos(a)],
+        [.0034,.0022,.0036],'#fff2ce');
+    }
   }
   return fungi;
 }

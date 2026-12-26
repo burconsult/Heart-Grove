@@ -1,20 +1,24 @@
-import { Group, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
+import { Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
 import type { PlayerCharacterVisual } from '../assets/CharacterVisual';
 import { createGardenerFigure } from '../assets/GardenerFigure';
 import { createGardenerOutfit } from '../assets/GardenerOutfit';
 import { createGroundingShadow } from '../assets/GroundingShadow';
+import { createPalmBlossom } from './PalmBlossom';
+import { GardenerStride } from './GardenerStride';
 import { createGardenerPerformance } from './GardenerPerformance';
 
 export function buildPlayerAvatar(accent: string): PlayerCharacterVisual {
   const group = new Group();
   group.name = 'Gardener avatar';
+  group.userData.reflectInPond = 'moving';
   group.position.y = -1.097;
   const figure = createGardenerFigure();
   const performance = createGardenerPerformance(figure);
   const { root, chest, head, limbs } = figure;
   const outfit = createGardenerOutfit(accent);
   outfit.attach(chest, limbs);
-  const shadow = createGroundingShadow(1.42, 1.09, 0.58);
+  const shadow = createGroundingShadow(1.42, 1.09, .5);
+  const soleShadows = limbs.map(() => createGroundingShadow(.31, .485, .4));
   const claspMaterial = new MeshStandardMaterial({
     color: accent,
     emissive: accent,
@@ -25,19 +29,22 @@ export function buildPlayerAvatar(accent: string): PlayerCharacterVisual {
   const clasp = new Mesh(new SphereGeometry(1, 12, 8), claspMaterial);
   clasp.scale.set(0.017, 0.018, 0.01);
   outfit.attachClasp(clasp);
-  group.add(root, shadow);
+  const blossom = createPalmBlossom(limbs.map(limb => limb.hand), accent);
+  group.add(root, shadow, ...soleShadows, blossom.mesh);
 
-  let lastTime = 0,
-    phase = 0,
-    pace = 0,
-    tuck = 0,
-    landing = 0,
-    lastGrounded = true;
+  const gait = new GardenerStride();
+  let lastTime = 0;
   let reducedMotion = false;
   let accessoryTime = 0;
   return {
     group,
+    offeredFlower: blossom.offeredFlower,
+    get footfall() { return gait.footfall; },
     playGesture(next, reel) {
+      if (!next) {
+        gait.reset();
+        blossom.clear();
+      }
       performance.playGesture(next, reel);
       if (next === 'pulse' || next === 'dance' || next === 'tend' || next === 'bloom' || next === 'arrive') outfit.brighten();
     },
@@ -49,6 +56,7 @@ export function buildPlayerAvatar(accent: string): PlayerCharacterVisual {
     },
     setAccent(color) {
       outfit.setAccent(color);
+      blossom.setAccent(color);
       claspMaterial.color.set(color);
       claspMaterial.emissive.set(color);
     },
@@ -57,90 +65,99 @@ export function buildPlayerAvatar(accent: string): PlayerCharacterVisual {
     },
     setRestoredWorlds: outfit.setBloomCount,
     setSpeaking(active, speech) {
-      if (!active) return;
-      figure.expression[2] = .62;
+      if (!active) {
+        figure.expression[1] = figure.expression[6] = 0;
+        return;
+      }
+      figure.expression[2] = Math.max(figure.expression[2], .62);
       figure.expression[1] = speech?.open ?? 0;
       figure.expression[6] = speech?.round ?? 0;
     },
-    updateMotion(elapsed, movement, grounded, sprinting, gaze) {
-      const dt = Math.min(0.1, Math.max(0, elapsed - lastTime));
+    updateMotion(elapsed, movement, grounded, sprinting, gaze, travel) {
+      const dt = Math.min(.1, Math.max(0, elapsed - lastTime));
       lastTime = elapsed;
-      const blend = 1 - Math.exp(-13 * dt);
-      pace += (movement - pace) * blend;
-      tuck += ((grounded ? 0 : 1) - tuck) * blend;
-      landing = !lastGrounded && grounded ? 1 : landing * Math.exp(-10 * dt);
-      lastGrounded = grounded;
-      phase += dt * pace * (sprinting ? 13.4 : 15.5);
-      const stride = Math.sin(phase),
-        breath = reducedMotion ? 0 : Math.sin(elapsed * 1.7);
-      const settle = reducedMotion ? 0 : (1-pace)*(1-tuck);
-      const shift = settle * Math.sin(elapsed * .87);
-      const groundedStride = pace * (1 - tuck);
-
-      root.rotation.z = stride * groundedStride * 0.017;
-      chest.position.x = .011 * shift;
-      chest.position.y = 0.79 + breath * 0.005 + (1 - Math.cos(2 * phase)) * groundedStride * 0.011;
+      gait.update(dt, movement, grounded, sprinting, reducedMotion, travel);
+      const { pace, stride, weight, run, sprint, turn, landing, airborne, vertical, twirl } = gait;
+      const breath = reducedMotion ? 0 : Math.sin(elapsed*1.7) + .19*Math.sin(elapsed*3.4-.45);
+      const shift = reducedMotion || !grounded ? 0 : (1-weight)*Math.sin(elapsed*.87);
+      const swing = weight * (1 - airborne);
+      const drive = stride * swing;
+      const brace = gait.acceleration;
+      const bank = turn * (.036 + .118*pace);
+      const roll = drive * (.029 + .027*run);
+      const twist = drive * (.084 + .057*run);
+      // The shoulders oppose the hips. Let the eyes and shoulders enter
+      // a bend first, then bank into the new line of travel.
+      root.position.set(0, 0, 0);
+      root.rotation.set(0, 0, 0);
+      chest.position.set(.004*shift, .79 + breath*.005, 0);
       chest.rotation.set(
-        0.1 * pace + 0.065 * tuck + landing * 0.06,
-        -stride * groundedStride * 0.104,
-        -stride * groundedStride * 0.026 - shift*.028,
+        .018 + .15*pace + .043*sprint + .095*brace + .14*landing + airborne*(.065 - .104*vertical),
+        twist + .138*turn,
+        roll - shift*.023 - bank,
       );
       head.rotation.set(
-        -chest.rotation.x * 0.55 + breath * 0.012,
-        -chest.rotation.y * 0.65,
-        .036 * shift,
+        -chest.rotation.x*.77 + breath*.012 - vertical*.128 + landing*.045,
+        -twist*.9 + .168*turn,
+        -roll*.85 + .036*shift + bank*.34,
       );
-      const blink = (elapsed + 0.93) % 4.8;
-      figure.expression[0] = !reducedMotion && blink < 0.16 ? Math.sin((Math.PI * blink) / 0.16) : 0;
-      for (const { side, arm, elbow, thigh, knee, ankle } of limbs) {
+      for (const { side, arm, elbow, hand, thigh, knee, ankle } of limbs) {
         const lead = stride * side;
-        const swing = Math.max(0, Math.cos(phase) * side);
-        const hip =
-          -lead * (0.77 + 0.19 * pace) * groundedStride -
-          tuck * (side < 0 ? 0.58 : 0.27) -
-          landing * 0.16;
-        const bend =
-          0.035 +
-          swing * swing * groundedStride * (0.68 + 0.58 * pace) +
-          tuck * (side < 0 ? 0.91 : 0.7) +
-          landing * 0.32;
-        thigh.rotation.set(hip, 0, 0);
-        knee.rotation.set(bend, 0, 0);
-        ankle.rotation.set(-(hip + bend) * .67 - lead * groundedStride * .1, 0, 0);
+        const kick = gait.lead * side;
+        const forward = .5 - .5*lead;
+        // Keep the right wrist clear of the satchel on the return swing.
+        const bag = side > 0 ? MathUtils.smoothstep(lead, -.62, .82)*swing*(.53 + .47*run) : 0;
+        thigh.rotation.set(0, 0, 0);
+        knee.rotation.set(0, 0, 0);
+        ankle.rotation.set(0, 0, 0);
         arm.rotation.set(
-          -0.055 + lead * groundedStride * 0.7 - tuck * 0.3,
-          0,
-          side * (0.037 + tuck * 0.3 + landing * 0.08),
+          -.043 + swing*(.222*run + lead*(.34 + .3*run + .095*sprint) - .096*run*forward) - .17*bag
+            + airborne*(kick*.48 - .28 - .16*vertical)*(1 - twirl) - landing*.14,
+          -side * swing*forward*.119,
+          side * (.049 + .043*swing + airborne*(.37 + .74*twirl) + landing*.19) + turn*.064 + .082*bag,
         );
-        elbow.rotation.set(-.18 - groundedStride * (.25 + .25 * Math.max(0, -lead)) - tuck * .3, 0, 0);
+        elbow.rotation.set(
+          -.18 - swing*(.082 + .39*run + .122*sprint + .54*run*forward) - .19*bag
+            - airborne*(.31 - .22*twirl) - landing*.095,
+          -side * swing*(.073 + .105*forward),
+          -side * .096*swing*forward,
+        );
+        hand.rotation.set(.042*drive*side, 0, 0);
       }
-      shadow.visible = grounded;
-      shadow.material.opacity = 0.58 - 0.08 * pace;
-      const waltz = performance.update(dt, pace, grounded, gaze);
-      if (!gaze && !waltz && settle > 0) {
-        const glance = settle * Math.tanh(4*Math.sin(elapsed * 1.36));
-        figure.expression[4] += glance * .126;
-        figure.expression[2] += settle * (.17 + .06*breath);
-        head.rotation.y += settle * .046 * Math.sin(elapsed*1.36-.4);
+      const acting = performance.update(elapsed, dt, pace, grounded, gaze, travel?.voiceTime, movement > .002);
+      if (!acting.waltz) {
+        gait.solve(figure, acting.crouch, .013*shift + .015*turn + acting.sway, acting.reach);
+        figure.expression[1] = Math.max(figure.expression[1], .13*pace + .22*airborne);
+        figure.expression[2] = Math.min(1, figure.expression[2] + .14*pace + .24*airborne);
+        figure.expression[3] += .34*airborne;
+        figure.expression[4] = MathUtils.clamp(figure.expression[4] + .46*turn, -1, 1);
+        figure.expression[7] = MathUtils.clamp(figure.expression[7] + .26*vertical, -1, 1);
+        figure.expression[9] += .17*pace + .39*landing;
+        for (const { hand } of limbs) {
+          hand.morphTargetInfluences![0] = Math.max(hand.morphTargetInfluences![0],
+            .19*(1-weight) + airborne*(.38 + .38*twirl));
+        }
       }
-      // Follow the lower sole through heel strike, toe-off and a crouch.
-      let floor = Infinity;
-      for (const { thigh, knee, ankle } of limbs) {
-        const hip = thigh.rotation.x;
-        const shin = hip + knee.rotation.x;
-        const boot = shin + ankle.rotation.x;
-        const soleY = thigh.position.y + knee.position.y * Math.cos(hip) + ankle.position.y * Math.cos(shin)
-          - 0.078 * Math.cos(boot) - (boot > 0 ? 0.146 : -0.078) * Math.sin(boot);
-        floor = Math.min(floor, soleY + thigh.position.x * Math.sin(root.rotation.z));
+      // A shadow stays on the landing surface throughout a jump.
+      shadow.position.y = .008 - gait.clearance;
+      shadow.material.opacity = (.45 - .071*pace) / (1 + 1.7*gait.clearance);
+      for (let i = 0; i < soleShadows.length; i++) {
+        const shade = soleShadows[i], boot = gait.boots[i];
+        const contact = 1 - MathUtils.smoothstep(boot.contactHeight, 0, .118);
+        shade.visible = grounded && !acting.waltz && contact > 0;
+        if (!shade.visible) continue;
+        shade.position.set(boot.x, .009 + boot.elevation, boot.z + .034 + .064*boot.pitch);
+        shade.material.opacity = contact * (.42 - Math.abs(boot.pitch)*.16);
       }
-      const flight = sprinting ? pace * 0.073 * stride * stride : 0;
-      if (!waltz) root.position.y = (flight - floor) * (1 - tuck);
-      const turn = waltz?.twirl ?? 0;
+      const spin = Math.max(acting.waltz?.twirl ?? 0, twirl);
       if (!reducedMotion) accessoryTime += dt;
-      const fabricPace = reducedMotion ? pace * 0.2 : Math.max(pace, turn * .84);
-      const fabricStride = reducedMotion ? 0 : stride * (1 - turn) - .84 * turn;
-      figure.updateHair(accessoryTime, fabricPace, fabricStride);
-      outfit.update(accessoryTime, fabricPace, fabricStride, dt, reducedMotion);
+      const fabricPace = reducedMotion ? pace * .2 : Math.max(pace, spin*.84);
+      const fabricStride = reducedMotion ? 0 : stride * (1-spin) - .84*spin;
+      figure.updateAccessories(accessoryTime, fabricPace, fabricStride);
+      blossom.update(dt, acting.action, acting.age, twirl, reducedMotion);
+      outfit.update(accessoryTime, fabricPace, fabricStride, dt, reducedMotion, {
+        turn, airborne, acceleration: brace, sprint, landing, twirl: spin, vertical,
+      });
     },
   };
 }

@@ -1,9 +1,11 @@
+import { FirstFlight } from './FirstFlight';
 import { createAwakening } from './Awakening';
 import { season } from './Season';
 import { visiblePlants } from './VisiblePlants';
 import { Color, Fog, InstancedMesh, MeshStandardMaterial, Scene, Vector2, Vector3 } from 'three';
 import type { GameSceneId } from './regions/types';
 import type { LightingRig } from './Lighting';
+import { aimSun, fitSunShadow, sunDirection } from './GardenSun';
 import { createGardenMist } from './GardenMist';
 import { createMendingLight } from './MendingLight';
 import { createGardenLight } from './GardenLight';
@@ -39,7 +41,6 @@ const pocketLight = {
     ambient: 1.64,
     sun: '#ffe2b1',
     key: 2.14,
-    bearing: [-14, 22, 17],
   },
   cinder_meadow: {
     skyTint: '#fff2eb',
@@ -51,7 +52,6 @@ const pocketLight = {
     ambient: 1.44,
     sun: '#ffd49e',
     key: 2.15,
-    bearing: [-18, 17, 12],
   },
   mosslight_hollow: {
     skyTint: '#a4bcd5',
@@ -63,7 +63,6 @@ const pocketLight = {
     ambient: 1.58,
     sun: '#ffdfb9',
     key: 1.95,
-    bearing: [-9, 24, 14],
   },
   cloudmill_ridge: {
     skyTint: '#f2f6ff',
@@ -75,7 +74,6 @@ const pocketLight = {
     ambient: 1.58,
     sun: '#ffecd0',
     key: 2.05,
-    bearing: [-13, 23, 19],
   },
 };
 
@@ -122,6 +120,7 @@ export class ValleyLandscape {
   private readonly crown: ReturnType<typeof createHeartTree> | null;
   private readonly mist: ReturnType<typeof createGardenMist> | null;
   private readonly hush = { value: 0 };
+  private readonly sunward: Vector3;
   private readonly festivalDusk = { value: 0 };
   private duskTarget = 0;
   private readonly lanternPath: ReturnType<typeof createGroveJourney> | null;
@@ -150,6 +149,7 @@ export class ValleyLandscape {
     scene.userData.season = season(this.beds.clock);
     scene.userData.season.ridge.value = id === 'cloudmill_ridge' ? 1 : 0;
     scene.userData.canopyClock = this.beds.clock;
+    scene.userData.festivalDusk = this.festivalDusk;
     this.beds.group.position.copy(center);
     this.butterflies = createButterflies(id, this.beds.clock, this.beds.group);
     this.butterflies.cloud.position.copy(center);
@@ -180,9 +180,11 @@ export class ValleyLandscape {
       scene.add(this.lanternPath.group);
       this.lanternPath.setPhase('exploring', true);
     }
-    const bearing = id === 'hub' ? [12,22,-17] : pocketLight[id].bearing;
-    this.sky = createValleySky(id, this.hush, id === 'hub' ? this.festivalDusk : undefined, this.beds.clock, bearing);
-    this.air = createGardenLight(id, this.beds.clock, this.festivalDusk, bearing);
+    scene.userData.restoration = this.lanternPath?.growth ?? this.beds.restoration;
+    scene.userData.wickLight = this.lanternPath?.wickLight;
+    this.sunward = sunDirection(id, 0);
+    this.sky = createValleySky(id, this.hush, id === 'hub' ? this.festivalDusk : undefined, this.beds.clock, this.sunward);
+    this.air = createGardenLight(id, this.beds.clock, this.festivalDusk, this.sunward);
     this.air.group.position.copy(center);
     scene.add(this.air.group);
     this.pond =
@@ -197,15 +199,7 @@ export class ValleyLandscape {
     this.foothills.group.position.copy(center);
     scene.add(this.sky, this.beds.group, this.foothills.group);
 
-    // Portal worlds are offset from the origin. Light and shadow camera follow the actual island.
-    // Pocket islands are smaller: spend shadow texels on the beds and bridge.
-    const extent = id === 'hub' ? 32 : 23;
-    const shadow = lights.sun.shadow;
-    Object.assign(shadow.camera, {left: -extent, right: extent, top: extent, bottom: -extent});
-    shadow.camera.updateProjectionMatrix();
-    shadow.normalBias = id === 'hub' ? .023 : .018;
-    shadow.radius = id === 'hub' ? 1.72 : 1.93;
-    lights.sun.target.position.copy(center);
+    fitSunShadow(lights.sun,id,center);
     scene.add(lights.sun.target);
     lights.heartGlow.position.copy(center).y += 6;
   }
@@ -214,6 +208,7 @@ export class ValleyLandscape {
     const fogEnd = this.scene.fog instanceof Fog ? this.scene.fog.far : Infinity;
     this.foothills.cull(camera, fogEnd);
     this.bedView.update(camera, fogEnd);
+    this.awakening?.cull(camera, fogEnd);
   }
 
   taskAge(taskId: string): number {
@@ -261,7 +256,7 @@ export class ValleyLandscape {
     this.duskTarget = festive ? 1 : 0;
     if (immediate) this.festivalDusk.value = this.duskTarget;
     if (festive && !this.festival) {
-      this.festival = createBloomFestival(this.beds.clock);
+      this.festival = createBloomFestival(this.beds.clock,this.festivalDusk);
       this.scene.add(this.festival);
     }
     if (this.festival) this.festival.visible = festive;
@@ -293,6 +288,9 @@ export class ValleyLandscape {
     this.scene.userData.gardenLight = ratio;
     this.ground.warmth.value = ratio;
     this.air.warmth.value = ratio;
+    sunDirection(this.id, ratio, this.sunward);
+    const dusk = this.festivalDusk.value;
+    aimSun(sun,this.sunward,dusk);
     if (this.id === 'hub') {
       // A warm break in the sky is visible from the very first step. Lighting the
       // wick lets that light down through the blue-green shade of the canopy.
@@ -303,21 +301,29 @@ export class ValleyLandscape {
       fog.far = 64 + 44 * ratio;
       sky.color.lerpColors(pigment('#afc8ef'), pigment('#ffece9'), ratio);
       sky.groundColor.lerpColors(pigment('#9785a8'), pigment('#a6b39d'), ratio);
-      sky.intensity = 1.54 + 0.18 * ratio;
+      sky.intensity = 1.63 + 0.22 * ratio;
       sun.color.lerpColors(pigment('#ffdfb7'), pigment('#ffe3b2'), ratio);
-      sun.intensity = 2.04 + 1.12 * ratio;
-      sun.position.set(this.center.x + 12, 16 + ratio * 6, this.center.z - 17);
+      sun.intensity = 2.32 + 1.21 * ratio;
       sun.shadow.intensity = 0.74 + 0.06 * ratio;
-      if (this.festivalDusk.value > 0) {
-        const dusk = this.festivalDusk.value;
-        fog.color.lerp(pigment('#79658d'), dusk);
-        sky.color.lerp(pigment('#a4b3f2'), dusk);
-        sky.groundColor.lerp(pigment('#b399b6'), dusk);
-        sky.intensity *= 1 - 0.29 * dusk;
-        sun.color.lerp(pigment('#ffc092'), dusk);
-        sun.intensity *= 1 - 0.65 * dusk;
-        sun.position.y -= dusk * 10;
-        sun.shadow.intensity -= dusk * 0.13;
+      const heart = this.lights.heartGlow;
+      heart.position.y = 6;
+      heart.color.lerpColors(pigment('#ffdb92'),pigment('#fff2b8'),ratio*.72);
+      heart.intensity = 1 + 1.35*ratio;
+      if (dusk > 0) {
+        // Violet skylight and a cool backlight leave room for the amber
+        // pools from the festival's strings and the rose-colored heartwood.
+        fog.color.lerp(pigment('#67578e'), dusk);
+        fog.near -= 7 * dusk;
+        fog.far -= 35 * dusk;
+        sky.color.lerp(pigment('#768add'), dusk);
+        sky.groundColor.lerp(pigment('#987591'), dusk);
+        sky.intensity *= 1 - .416 * dusk;
+        sun.color.lerp(pigment('#a3b9ff'), dusk);
+        sun.intensity *= 1 - .71 * dusk;
+        sun.shadow.intensity -= dusk * .05;
+        heart.position.y -= 1.85*dusk;
+        heart.color.lerp(pigment('#ff9774'),dusk);
+        heart.intensity += 34*dusk;
       }
       return;
     }
@@ -333,11 +339,10 @@ export class ValleyLandscape {
     fog.far = mood.far*(.58 + .42*daylight) + ratio*6;
     sky.color.lerpColors(pigment(fill), pigment(mood.fill), ratio);
     sky.groundColor.lerpColors(pigment(soil), pigment(mood.bounce), Math.sqrt(ratio));
-    sky.intensity = mood.ambient * (.91 + ratio*.20);
+    sky.intensity = mood.ambient * (.91 + ratio*.097);
     sun.color.lerpColors(pigment(rim), pigment(mood.sun), ratio);
-    sun.intensity = mood.key * (.78 + .60*daylight);
-    sun.position.set(this.center.x + mood.bearing[0], mood.bearing[1], this.center.z + mood.bearing[2]);
-    sun.shadow.intensity = .69 + .16*ratio;
+    sun.intensity = mood.key * (.86 + .65*daylight);
+    sun.shadow.intensity = .76 + .14*ratio;
   }
 
   pulse(at: Vector3) {
@@ -349,7 +354,8 @@ export class ValleyLandscape {
   setAwakening(progress: number) {
     season(this.beds.clock).tide.value = progress;
     if (!this.awakening && progress > 0) {
-      this.awakening = createAwakening(this.id,this.beds.clock,this.ground.nearPath,this.crown?.crown ?? []);
+      this.awakening = createAwakening(this.id,this.beds.clock,this.ground.nearPath,
+        this.crown?.crown ?? [],this.ground.lightCaps);
       this.awakening.group.position.copy(this.center);
       this.scene.add(this.awakening.group); // owned by disposeValleyScene
     }
@@ -372,7 +378,7 @@ export class ValleyLandscape {
     this.foothills.groundcover.tick(this.lightRatio, this.reducedMotion ? undefined : gardener);
     this.butterflies.tick(delta, this.lowDetail, this.lightRatio, this.reducedMotion ? undefined : gardener);
     this.pond?.tick(delta, this.reducedMotion);
-    this.lanternPath?.tick(delta, this.reducedMotion, gardener);
+    this.lanternPath?.tick(delta, this.reducedMotion, gardener, FirstFlight.in(this.scene));
     if (this.lightRatio !== this.lightTarget || this.festivalDusk.value !== this.duskTarget) {
       const remaining = this.lightTarget - this.lightRatio;
       const step = this.reducedMotion ? Math.abs(remaining) : delta / (this.id === 'hub' ? 8.5 : 12);
@@ -403,6 +409,8 @@ export class ValleyLandscape {
 
   dispose(): void {
     landscapes.delete(this.scene);
+    delete this.scene.userData.wickLight;
+    delete this.scene.userData.restoration;
     this.mist?.dispose();
     this.air.dispose();
     this.reply?.dispose();

@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, Color, DoubleSide, Group, InstancedMesh, Object3D, PlaneGeometry, ShaderMaterial, Vector3,
+  AdditiveBlending, Color, DoubleSide, Group, InstancedMesh, Object3D, PlaneGeometry, ShaderMaterial, type Vector3,
 } from 'three';
 import { gardenRandom } from './ValleySky';
 import type { GameSceneId } from './regions/types';
@@ -21,9 +21,8 @@ const clearings: Record<GameSceneId, number[][]> = {
   cloudmill_ridge: [[-6.5,1], [4.5,.7], [-1.5,-6]],
 };
 
-/** Two depth-tested draws for the valley air. Shafts stay rooted in the clearings,
- * and pollen drifts locally instead of sliding with the camera. */
-export function createGardenLight(id: GameSceneId, clock: { value: number }, dusk: { value: number }, bearing: number[]) {
+/** Local, depth-tested pollen and a soft light fallback for lower settings. */
+export function createGardenLight(id: GameSceneId, clock: { value: number }, dusk: { value: number }, bearing: Vector3) {
   const group = new Group();
   group.name = 'Light through the leaves';
   const quad = new PlaneGeometry(1, 1);
@@ -33,7 +32,7 @@ export function createGardenLight(id: GameSceneId, clock: { value: number }, dus
   const detail = { value:1 };
   const uniforms = {detail,
     clock, dusk, warmth,
-    lightPath: { value: new Vector3().fromArray(bearing).multiplyScalar(6.6/bearing[1]) },
+    direction: { value: bearing },
     glow: { value: new Color(light[id][0]) },
     sheen: { value: new Color(light[id][1]) },
   };
@@ -61,8 +60,11 @@ export function createGardenLight(id: GameSceneId, clock: { value: number }, dus
         p.y += .42 + dusk*.28 + awake*.4*updraft;
         vec4 view = modelViewMatrix * vec4(p, 1.);
         shimmer = (.2 + .8 * lit) * smoothstep(1.6,4.5,-view.z) * (1.-smoothstep(14.,27.,-view.z));
-        shimmer *= (.62 + .57*awake + .16*dusk) * smoothstep(.0,.18,cycle)*(1.-smoothstep(.82,1.,cycle));
-        float size = (.18 + .37*kind) * (.56+.44*lit) * (.68+awake*.50);
+        shimmer *= (.60 + .41*awake + .08*dusk) * smoothstep(.0,.18,cycle)*(1.-smoothstep(.82,1.,cycle));
+        // Cap projected size near the lens and reserve the long rays for
+        // infrequent points. An insect should never cover a keeper's face.
+        float size = (.14 + .27*kind) * (.56+.44*lit) * (.68+awake*.50);
+        size = min(size,max(.0,-view.z)*.052);
         float shear = sin(t*.82)*.41*(1.-awake);
         view.xy += mat2(cos(shear),sin(shear),-sin(shear),cos(shear))*position.xy*size;
         local = 2.*uv-1.;
@@ -79,9 +81,10 @@ export function createGardenLight(id: GameSceneId, clock: { value: number }, dus
         // The brightest fireflies have a warm seed inside a cool outer glow.
         float seed = exp(-r*52.) * awake;
         float crossLight = max(0., 1.-(d.x+d.y+9.*d.x*d.y)*1.38);
-        float alpha = exp(-r*4.6)*.22 + .98*exp(-r*83.) + step(.62,kind)*crossLight;
+        float alpha = exp(-r*6.6)*.27 + 1.42*exp(-r*75.) + step(.81,kind)*crossLight;
         vec3 frost = vec3(.48,.73,1.);
         gl_FragColor = vec4(mix(frost,mix(glow,sheen,kind),awake) + vec3(.44,.3,.095)*seed, shimmer*alpha);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
@@ -106,14 +109,15 @@ export function createGardenLight(id: GameSceneId, clock: { value: number }, dus
       varying vec2 local;
       varying float transmission;
       uniform float dusk, warmth, clock;
-      uniform vec3 lightPath;
+      uniform vec3 direction;
       void main() {
         vec3 foot = instanceMatrix[3].xyz;
         float h = uv.y;
         float w = instanceMatrix[0].x;
         // A pair of fixed ribbons through the sun axis. Their world-space
         // edges stay still on camera turns. Fade edge-on views and close passes.
-        vec3 axis = normalize(lightPath);
+        vec3 axis = direction;
+        vec3 lightPath = axis * 9.;
         vec3 side = normalize(cross(axis,vec3(0.,0.,1.)));
         if (instanceMatrix[1].y > 1.5) side = cross(axis,side);
         vec3 center = foot + lightPath*h;
@@ -139,13 +143,15 @@ export function createGardenLight(id: GameSceneId, clock: { value: number }, dus
         float taper = smoothstep(.0,.28,local.y) * (1.-smoothstep(.52,1.,local.y));
         float drift = sin(clock*.39 + local.y*1.7);
         float veil = .86 + .12*sin(8.*x + drift) + .055*detail*sin(17.*x-.41*drift);
-        float alpha = .078 * exp(-x*x*4.8) * veil * taper;
+        float alpha = .061 * exp(-x*x*4.8) * veil * taper;
         gl_FragColor = vec4(mix(vec3(.56,.63,.95),glow,.23+.77*warmth), alpha * transmission);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,
   }), clearings[id].length * 2);
-  shafts.material.userData.finish = 'shafts';
+  // Full detail integrates the actual sun shadow through the air.
+  shafts.visible = false;
   shafts.name = 'Sunlit clearings';
   shafts.renderOrder = 4;
   shafts.frustumCulled = false; // The upper end of each shaft is displaced in the vertex shader.
@@ -165,7 +171,8 @@ export function createGardenLight(id: GameSceneId, clock: { value: number }, dus
     setDetail(low: boolean) {
       detail.value = low ? .25 : 1;
       motes.count = low ? Math.floor(maxMotes * .55) : maxMotes;
-      shafts.count = 2 * (low ? Math.ceil(clearings[id].length*.55) : clearings[id].length);
+      shafts.visible = low;
+      shafts.count = 2 * Math.ceil(clearings[id].length*.55);
     },
     dispose() {
       group.removeFromParent();

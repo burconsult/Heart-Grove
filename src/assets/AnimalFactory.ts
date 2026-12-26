@@ -1,5 +1,6 @@
 import { sculptDetail } from '../render/SculptDetail';
-import { Color, Float32BufferAttribute, Group, MathUtils } from 'three';
+import { Color, Float32BufferAttribute, Group, MathUtils, type Vector3 } from 'three';
+import { VisitorLook } from './VisitorLook';
 import { createGroundingShadow } from './GroundingShadow';
 import { FaunaSculpt, coatMaterial, fallowMaterial } from './FaunaSculpt';
 import { woodlandPortrait, type WoodlandSpecies } from './WoodlandPortrait';
@@ -11,7 +12,7 @@ export interface AnimalVisualRig {
   update(elapsed: number, reducedMotion?: boolean): void;
   sip(amount: number): void;
   setMoving(moving: boolean, sprinting: boolean, speed?: number): void;
-  greet(): void;
+  greet(visitor?: Readonly<Vector3>): void;
   triggerIdleGesture(): void;
 }
 
@@ -41,7 +42,7 @@ export function createWoodlandAnimal(
   const offset = shoulder - 0.47;
   const torso = new FaunaSculpt();
   const saddle = new Color(wolf ? '#434452' : deer ? '#8c6049' : '#a65031');
-  const flank = new Color(pelt.side);
+  const flank = new Color(pelt.side), chest = new Color(pelt.belly);
   torso.coat(
     [
       [-0.53, 0.53, 0.008, 0.038],
@@ -66,6 +67,9 @@ export function createWoodlandAnimal(
       const hip = 1 - MathUtils.smoothstep(z, -0.3, -0.14);
       const shoulder = MathUtils.smoothstep(z, 0.09, 0.23);
       tint.lerp(flank, 0.9 * Math.max(hip, shoulder) * (1 - MathUtils.smoothstep(top, -0.58, 0.04)));
+      // The throat ruff lifts during a call. Continue the bib down the
+      // brisket so the coat underneath stays pale through that movement.
+      if (!deer) tint.lerp(chest, MathUtils.smoothstep(z, .297 + .042*Math.max(0, -top), .391));
     },
     4,
   );
@@ -174,6 +178,7 @@ export function createWoodlandAnimal(
     woodlandLeg(species, pelt, true, -1, shoulder, material),
     woodlandLeg(species, pelt, true, 1, shoulder, material),
   ];
+  const paws = legs.map(() => ({ y: 0, z: 0 }));
   model.add(...legs.map((limb) => limb.root));
   model.scale.setScalar(height / (neckTop + offset - 0.04 + (deer ? 0.295 : wolf ? 0.37 : 0.42)));
   sculptDetail(model, 0.018, 13);
@@ -187,7 +192,8 @@ export function createWoodlandAnimal(
     previous = -1,
     graze = -8,
     greeting = -8;
-  let drink = 0;
+  let drink = 0, facing = 0, pivot = 0, turning = 0;
+  const listener = new VisitorLook();
   return {
     object,
     sip(amount) { drink=amount; },
@@ -199,47 +205,70 @@ export function createWoodlandAnimal(
     triggerIdleGesture() {
       graze = previous;
     },
-    greet() {
+    greet(visitor) {
       greeting = previous;
+      listener.begin(visitor);
     },
     update(elapsed, reducedMotion = false) {
       const delta = previous < 0 ? 0 : MathUtils.clamp(elapsed - previous, 0, 0.12);
       previous = elapsed;
       const calm = reducedMotion ? 0.28 : 1;
       weight = MathUtils.damp(weight, moving ? 1 : 0, 7.8, delta);
-      const travel = shoulder * (sprint ? 1.34 : 0.89),
-        realScale = model.scale.x * object.scale.x;
-      gait += ((delta * speed * 0.6) / (travel * realScale)) * weight;
-      const heave = (Math.cos(gait * Math.PI * 4) * 0.008 + (sprint ? 0.015 : 0)) * weight;
+      const travel = shoulder*(sprint ? .962 : .743);
+      const realScale = model.scale.x * object.scale.x;
+      const stance = sprint ? .414 : .6;
+      gait += delta*speed*stance*weight/(travel*realScale);
+      const passing = Math.cos((gait - stance*.5)*Math.PI*4);
+      let heave = shoulder*weight*(sprint ? -.096+.058*passing : -.091+.014*passing);
       const sniff = Math.sin(MathUtils.clamp((elapsed - graze) / 2.4, 0, 1) * Math.PI) ** 2 * (1 - weight);
       const helloAge = elapsed - greeting;
       const hello =
         MathUtils.smoothstep(helloAge, 0, 0.33) * (1 - MathUtils.smoothstep(helloAge, 1.26, 2.25)) * calm;
-      const listen = Math.sin(elapsed * 0.85 + phase);
+      // Turn the ears and muzzle first, follow with two little steps.
+      // The route resumes from the new heading, with no reset on release.
+      const present = listener.update(object, delta, helloAge);
+      const attending = present && !moving;
+      const angle = attending ? listener.angle : 0;
+      const catchUp = MathUtils.smoothstep(helloAge, .042, .257);
+      const turn = angle * catchUp * (1 - Math.exp(-delta * (reducedMotion ? 3.1 : 6.9)));
+      object.rotation.y += turn;
+      pivot += turn;
+      turning = MathUtils.damp(turning, Math.min(1, Math.abs(angle)*1.7)*catchUp, 12, delta);
+      facing = MathUtils.damp(facing, MathUtils.clamp(angle, -.86, .86), 16, delta);
+      const listen = Math.sin(elapsed * .85 + phase) * (1 - hello);
+      const nuzzle = hello * MathUtils.smoothstep(helloAge, .52, .93) * (1 - MathUtils.smoothstep(helloAge, 1.21, 1.68));
+      const prance = species === 'fox' ? hello * Math.sin(Math.PI*MathUtils.clamp((helloAge-.39)/.54, 0, 1)) ** 2 : 0;
+      const call = wolf ? hello * MathUtils.smoothstep(helloAge, .24, .69) * (1 - MathUtils.smoothstep(helloAge, 1.22, 1.88)) : 0;
       const flick = Math.max(0, 1 - ((elapsed + phase) % 4.1) / 0.4);
       const blinkAge = (elapsed + phase) % 4.67;
       const blink = Math.max(0, 1 - Math.abs(blinkAge - 0.09) / 0.09);
       legs.forEach((limb, i) => {
         const offset = sprint ? (i === 1 || i === 2 ? 0.5 : 0) : stepOffsets[i];
-        const step = footfall(gait + offset, travel, shoulder * (sprint ? 0.23 : 0.15));
-        limb.pose(step.z * weight, step.y * weight, heave);
+        const step = footfall(gait+offset, travel, shoulder*(sprint ? .266 : .126), stance, paws[i]);
+        const stepUp = Math.max(0, Math.sin(3.7*pivot)*(i === 1 || i === 2 ? 1 : -1)) ** 2 * turning * calm;
+        const paw = i === 1 ? prance : 0;
+        step.z = step.z*weight + .068*paw;
+        step.y = step.y*weight + .061*stepUp + .094*paw;
+        heave = Math.min(heave, limb.reach(step.z, step.y));
       });
+      for (let i = 0; i < legs.length; i++) legs[i].pose(paws[i].z, paws[i].y, heave);
       body.position.y = heave + 0.0025 * Math.sin(elapsed * 2.7 + phase) * calm;
       trunk.scale.y = 1 + Math.sin(elapsed * 2.7 + phase) * 0.006 * calm;
       const sip = drink*(1-hello)*(1-weight);
       body.position.y -= (deer?.14:.12)*sip;
-      body.rotation.x = .26*sip;
-      neckJoint.rotation.x = (deer?1.65:1.36)*sip +
-        (deer ? 0.61 : 0.23) * sniff * calm + (wolf ? -0.43 : deer ? -0.22 : -0.09) * hello;
+      body.rotation.x = .26*sip - .051*prance;
+      body.rotation.z = .029*prance;
+      neckJoint.rotation.y = .29*facing;
+      neckJoint.rotation.x = (deer ? 1.65 : 1.36)*sip + (deer ? .61 : .23)*sniff*calm -
+        (deer ? .14 : .103)*hello - .29*call + (deer ? .242 : .044)*nuzzle;
       head.rotation.x = (.14+.065*Math.sin(elapsed*6))*sip +
-        (deer ? 0.44 : 0.26) * sniff * calm +
-        (wolf ? -0.52 : deer ? -0.13 : -0.12) * hello +
-        0.032 * Math.cos(gait * Math.PI * 4) * weight;
-      head.rotation.y = listen * (0.13 - weight * 0.09) * calm;
-      head.rotation.z = listen * 0.032 * calm + (species === 'fox' ? 0.34 : 0.07) * hello;
-      jaw.rotation.x =
-        hello * (wolf ? 0.32 : deer ? 0.085 : 0.19) + 0.083 * sniff * (0.5 + 0.5 * Math.sin(elapsed * 9.3));
-      gaze.scale.y = 1 - 0.92 * blink;
+        (deer ? .44 : .26)*sniff*calm - .123*hello - .39*call +
+        (deer ? .156 : .066)*nuzzle + .032*Math.cos(gait*Math.PI*4)*weight;
+      head.rotation.y = listen*(.13 - weight*.09)*calm + .64*facing;
+      head.rotation.z = listen*.032*calm + (species === 'fox' ? .295 : .07)*hello - .104*nuzzle;
+      jaw.rotation.x = hello*(wolf ? .061 : deer ? .039 : .148) + .246*call +
+        .048*nuzzle*Math.sin(helloAge*14.9) + .083*sniff*(.5 + .5*Math.sin(elapsed*9.3));
+      gaze.scale.y = 1 - .94*Math.max(blink, .81*call, deer ? .56*nuzzle : 0);
       for (const [i, ear] of ears.entries()) {
         const side = i === 0 ? -1 : 1;
         ear.rotation.y =
@@ -250,14 +279,15 @@ export function createWoodlandAnimal(
             0.27 * flick * Math.sin(flick * 6.4 + i) +
             0.074 * weight * Math.sin(gait * Math.PI * 2 - i)) *
           calm;
-        ear.rotation.x = -sniff * 0.15 - hello * 0.14;
+        ear.rotation.y += facing*(.17 + side*.1);
+        ear.rotation.x = -sniff*.15 - hello*.14 + .093*nuzzle + side*.115*prance;
       }
       const wag = elapsed * (deer ? 2.7 : 2.3) + phase;
       tail.rotation.y =
         Math.sin(wag) * (deer ? 0.15 : 0.21) * calm + Math.sin(helloAge * 11) * hello * (deer ? 0.1 : 0.37);
       tail.rotation.x = (deer ? 0.68 : 0.32) * hello + 0.051 * Math.cos(gait * Math.PI * 2) * weight;
       tail.morphTargetInfluences![0] =
-        (Math.sin(wag - 0.69) * 0.54 + Math.sin(helloAge * 11 - 0.8) * hello * 0.68) * calm;
+        (Math.sin(wag - .69)*.54 + Math.sin(helloAge*11 - .8)*hello*.68 - facing*.62) * calm;
     },
   };
 }

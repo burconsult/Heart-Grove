@@ -1,3 +1,4 @@
+import type { Footfall } from '../assets/CharacterVisual';
 import type { WaterTest } from './WaterSteps';
 import {
   Color, DoubleSide, InstancedBufferAttribute, InstancedMesh, MeshBasicMaterial, Object3D, type Scene, Vector3,
@@ -6,7 +7,7 @@ import { groveFlowerGeometry } from './GroveWildflowers';
 import { festivalColors, festivalReel } from '../content/festivalReel';
 
 const count = 136;
-const spacing = 0.65;
+const spacing = 1.04;
 const lifetime = 6.5;
 const cream = new Color('#fff5ed');
 const rose = new Color('#ff88ac');
@@ -55,7 +56,12 @@ export class StepGarden {
           vec3 transformed = mix(budPosition, position, open) * (grow * fade);
           // Keep the foliage green and the centre honey-coloured under any dye.
           float edge = smoothstep(.28, .72, color.b);
-          vColor.rgb = color * mix(vec3(.84), instanceColor * (1.7 + .65*(1.-smoothstep(.3,.9,t))), edge);
+          float newBud = 1.-smoothstep(.3,.9,t);
+          vColor.rgb = color * mix(vec3(.84), instanceColor * (1.7 + .65*newBud), edge);
+          // An opened bloom lights its neighbour along the two advancing
+          // garlands. Tie the crest to each bud's recorded birth time.
+          float spark = still ? 0. : 1.-smoothstep(0.,.56,abs(t-.41));
+          vColor.rgb += vec3(1.62,.74,.21)*spark*edge;
         `);
     };
     this.flowers = new InstancedMesh(geometry, material, count);
@@ -139,19 +145,25 @@ export class StepGarden {
     }
   }
 
-  update(delta: number, at: Vector3, onSoil: boolean, landed: boolean) {
+  update(delta: number, at: Vector3, onSoil: boolean, landed: boolean, foot?: Readonly<Footfall> | null) {
     this.clock.value += delta;
     if (this.flowers.visible && this.clock.value > this.lastFade) this.flowers.visible = false;
     const dx = at.x - this.previous.x, dz = at.z - this.previous.z;
     const distance = Math.hypot(dx, dz);
     if (this.wake) this.wake.z += delta;
-    if (onSoil && this.waterAt?.(at.x, at.z)) {
-      if (this.wake && !this.still.value && (landed || (distance > .001 && this.wake.z > .43))) {
-        this.wake.set(at.x, at.z, 0);
+    const mark = foot ?? at;
+    if (onSoil && this.waterAt?.(mark.x, mark.z)) {
+      if (this.wake && !this.still.value && (landed || (foot && this.wake.z > .36))) {
+        this.wake.set(mark.x, mark.z, 0);
       }
       onSoil = false;
     }
     if (onSoil && landed) this.bloom(at, .94);
+    // The large flowers grow exactly where a boot was planted, after
+    // toe-off. Smaller buds flank the path between long running steps.
+    if (onSoil && foot && !landed && !this.still.value) {
+      this.plant(foot.x, (foot.level ?? at.y) - 1.08, foot.z, .91 + .086*Math.cos(this.cursor*4.1), .14);
+    }
     if (this.still.value || !this.grounded || !onSoil || distance > 1.5) {
       this.travelled = 0;
     } else if (distance > 0) {
@@ -159,10 +171,10 @@ export class StepGarden {
       while (this.travelled >= spacing) {
         this.travelled -= spacing;
         this.side *= -1;
-        const offset = this.side * (.21 + .085 * Math.cos(this.cursor * 1.7));
+        const offset = this.side * (.27 + .065 * Math.cos(this.cursor * 1.7));
         const x = at.x + (dz * offset - dx * this.travelled) / distance;
         const z = at.z - (dx * offset + dz * this.travelled) / distance;
-        this.plant(x, at.y - 1.08, z, .65 + .2 * Math.cos(this.cursor * 4.1), .04);
+        this.plant(x, at.y - 1.08, z, .48 + .117 * Math.cos(this.cursor * 4.1), .085);
       }
     }
     this.previous.copy(at);

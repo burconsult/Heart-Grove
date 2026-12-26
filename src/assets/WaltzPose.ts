@@ -50,9 +50,27 @@ export function stepBoot(step: WaltzStep, side: number, thigh: Object3D, knee: O
   const foot = waltzFoot(step, side, Math.abs(thigh.position.x));
   const pitch = .22 * step.rise + .09 * foot.lift;
   const bottom = .078 * Math.cos(pitch) + .146 * Math.sin(pitch);
-  target.set(thigh.position.x + foot.side, bottom - ground + .05 * foot.lift, foot.forward);
-  pole.set(.12 * side, 0, 1);
+  placeBoot(thigh, knee, ankle, thigh.position.x + foot.side, bottom - ground + .05 * foot.lift,
+    foot.forward, pitch, .12 * side);
+}
+
+/** Share the same two-link leg and boot sole in free movement and the reel. */
+export function placeBoot(thigh: Object3D, knee: Object3D, ankle: Object3D,
+  x: number, y: number, z: number, pitch: number, outward: number) {
+  target.set(x, y, z);
+  pole.set(outward, 0, 1);
   reach(thigh, knee, ankle.position, 1);
   ankle.quaternion.copy(thigh.quaternion).multiply(knee.quaternion).invert();
   ankle.rotateX(pitch);
+}
+
+/** Guide the gardener's palm to a mark relative to her coat. Keep the elbow
+ * to the outside of the body, even as a hand folds up to the heart. */
+export function guidePalm(side: number, arm: Object3D, elbow: Object3D,
+  x: number, y: number, z: number, mix: number) {
+  if (mix <= 0) return;
+  target.set(x, y, z);
+  palm.set(side * .008, -.218, .01);
+  pole.set(side * .73, -1, .08);
+  reach(arm, elbow, palm, mix);
 }

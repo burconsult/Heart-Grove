@@ -82,7 +82,6 @@ export class AudioManager {
   private dialogueUntil = 0;
   private readonly speech = new WeakMap<AudioBuffer, SpeechMotion>();
   private fxUntil = 0;
-  private footPhase = 0;
   private rightFoot = false;
   private melody = new PulseMelody();
   private nextLoopCheck = 0;
@@ -216,9 +215,8 @@ export class AudioManager {
   }
 
   updateMovement(
-    delta: number,
+    foot: number,
     speed: number,
-    grounded: boolean,
     jumped = false,
     landed = false,
     sprintBurst = false,
@@ -232,19 +230,12 @@ export class AudioManager {
       this.playFx(sample, 0.4, false, 0.98);
       if (footing === 'earth') this.chime(songScale[4], .11, .032, .82);
     }
-    if (!grounded || landed || speed < 0.16) {
-      this.footPhase = 0;
-      return;
-    }
-    // The avatar advances the gait by 15.5 radians per eight metres (13.4 sprinting).
-    const sprint = speed > 7;
-    this.footPhase += (Math.min(delta, 0.1) * Math.min(8, speed) * (sprint ? 13.4 : 15.5)) / 8;
-    if (this.footPhase < Math.PI) return;
-    this.footPhase %= Math.PI;
-    this.rightFoot = !this.rightFoot;
+    // The rig reports a signed contact even when the tick straddles heel strike.
+    if (!foot || landed || jumped) return;
+    this.rightFoot = foot < 0;
     this.playFx(
       steps[footing][Number(this.rightFoot)],
-      sprint ? 0.34 : 0.24,
+      .14 + .2*Math.min(1, speed/8),
       false,
       0.99 + Math.random() * 0.14,
     );
@@ -648,7 +639,6 @@ export class AudioManager {
       loop.gain.disconnect();
     }
     this.playingLoops.clear();
-    this.footPhase = 0;
     this.rightFoot = false;
   }
 

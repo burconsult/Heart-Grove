@@ -1,4 +1,4 @@
-import { Group, MathUtils, type Vector3 } from 'three';
+import { Group, MathUtils, type Vector3, type Vector4 } from 'three';
 import { createBloomCharm, createRegionalKeepsake } from '../assets/RegionalKeepsakes';
 import type { Interactable, InteractionContext } from './Interactable';
 import type { WorldState } from '../world/WorldState';
@@ -60,10 +60,25 @@ export class BloomCharm implements Interactable {
 
   // Keep a spinning charm from eclipsing the gardener when the camera
   // swings through it. The pickup and its interaction radius stay in place.
-  clearLens(eye: Vector3): void {
+  clearLens(eye: Vector3, focus?: Vector4): void {
     if (!this.object.visible) return;
-    const distance = eye.distanceTo(this.object.position);
-    this.holder.scale.setScalar(MathUtils.smoothstep(distance, .48, 2.85));
+    const at = this.object.position;
+    let scale = MathUtils.smoothstep(eye.distanceTo(at), .48, 2.85);
+    if (focus?.w) {
+      // An uncollected charm can also sit halfway down the boom, right
+      // over the coat. Test at its own depth so an overhead view stays clear.
+      const dx = eye.x - focus.x, dz = eye.z - focus.z;
+      const x = at.x - focus.x, z = at.z - focus.z;
+      const length = Math.hypot(dx, dz);
+      const t = (x*dx + z*dz) / Math.max(.01, length*length);
+      if (t > 0 && t < 1) {
+        const mid = MathUtils.lerp(focus.y, eye.y, t);
+        const vertical = Math.max(0, Math.abs(at.y - mid) - (1-t)*.92);
+        const gap = Math.hypot(x-t*dx, z-t*dz, vertical);
+        scale *= 1 - MathUtils.smoothstep(t*length, 0, .46) * (1 - MathUtils.smoothstep(gap, .29, .73));
+      }
+    }
+    this.holder.scale.setScalar(scale);
   }
 
   private isUnlocked(world: WorldState): boolean {

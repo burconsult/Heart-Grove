@@ -1,9 +1,10 @@
+import type { ElevationSurface, Footing } from '../player/ElevationSurface';
 import type { VoicePose } from '../audio/SpeechMotion';
 import type { Group, Mesh, Vector3 } from 'three';
 import type { ReelPlayhead } from '../content/festivalReel';
 import type { RegionStage } from '../world/types';
 
-export type GardenerGesture = 'greet' | 'offer' | 'tend' | 'pulse' | 'dance' | 'kindle' | 'bloom' | 'arrive';
+export type GardenerGesture = 'greet' | 'offer' | 'tend' | 'pulse' | 'dance' | 'kindle' | 'bloom' | 'arrive' | 'farewell';
 
 export interface CharacterGaze {
   yaw: number;
@@ -44,7 +45,36 @@ export interface GardenerCharacterVisual {
   ): void;
 }
 
-export interface PlayerCharacterVisual extends GardenerCharacterVisual {
+/** Actual displacement and height after traversal, also used for landing poses. */
+export interface GardenerTravel {
+  x: number;
+  z: number;
+  yaw: number;
+  up: number;
+  clearance: number;
+  bloomLeap: boolean;
+  voiceTime?: number;
+  level?: number;
+  surfaces?: readonly ElevationSurface[];
+}
+
+/** World-space sole contact. Valid for one simulation tick. */
+export interface Footfall {
+  x: number;
+  z: number;
+  side: number;
+  level?: number;
+  footing?: Footing;
+}
+
+export interface PlayerCharacterVisual extends Omit<GardenerCharacterVisual, 'updateMotion'> {
+  readonly footfall: Readonly<Footfall> | null;
+  /** The centre of the open flower, in world space for this frame. */
+  offeredFlower(): Readonly<Vector3> | null;
+  updateMotion(
+    elapsed: number, movementRatio: number, grounded: boolean, sprinting: boolean,
+    gaze?: Readonly<CharacterGaze>, travel?: Readonly<GardenerTravel>,
+  ): void;
   setRestoredWorlds(count: number, mask?: number): void;
   setSpark(lit: boolean, source?: Vector3): void;
   sparkPosition(): Vector3;

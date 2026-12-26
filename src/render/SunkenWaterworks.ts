@@ -21,6 +21,7 @@ import { gardenGeometry } from './BotanicalGeometry';
 import { beddedStone, limestoneSurface } from './Limestone';
 import { gardenRandom } from './ValleySky';
 import { lotusCorolla, openingCorolla } from './SunkenBotany';
+import { cascadeSpray } from './CascadeSpray';
 
 const tau = Math.PI * 2;
 
@@ -75,7 +76,8 @@ function waterfall(
     const fall = MathUtils.clamp((t - .16) / .68, 0, 1);
     const foam = Math.max(0, (t - .84) / .16);
     const reach = (lip - start) * Math.min(1, t / .16) + (end - lip) * fall + .21 * foam;
-    points.setXYZ(i, points.getX(i) * (1 - .17 * fall + .42 * foam), (top - foot) * (1 - fall * fall), reach);
+    const taper = top > 1 ? 1 - .21 * fall + .44 * fall * fall : 1 - .17 * fall;
+    points.setXYZ(i, points.getX(i) * (taper + .42 * foam), (top - foot) * (1 - fall * fall), reach);
   }
   const mesh = new Mesh(
     ribbon,
@@ -85,14 +87,19 @@ function waterfall(
       depthWrite: false,
       side: DoubleSide,
       vertexShader: `
-        uniform float clock, restored;
+        uniform float clock, restored, drop;
         varying vec2 sheet;
         void main(){
           float t=1.-uv.y;
           float u=uv.x*2.-1.;
           float fall=clamp((t-.16)/.68,0.,1.);
-          float billow=sin(fall*13.-clock*3.3+u*6.)*sin(fall*3.14159);
-          vec3 p=vec3(position.x*mix(.62,1.,restored),position.y,position.z+.014*billow);
+          float billow=sin(fall*11.-clock*6.+u*6.)*sin(fall*3.14159);
+          vec3 p=vec3(position.x*mix(.65,1.,restored),position.y,position.z+.014*billow);
+          if(drop>1.) {
+            float gust=sin(fall*5.2-clock*2.8+.9*u);
+            p.x+=.035*fall*gust+.028*billow;
+            p.z+=.063*sin(3.14*fall)*cos(4.*u+gust);
+          }
           sheet=vec2(u,t);
           gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
         }`,
@@ -101,18 +108,24 @@ function waterfall(
         varying vec2 sheet;
         void main(){
           float u=sheet.x, t=sheet.y;
-          float a=t*mix(14.,34.,smoothstep(.2,3.,drop))-clock*5.6;
-          float s=u*17.+.83*sin(a*.34+u*4.1);
-          float current=sin(a+s*.58+.46*sin(s*1.31));
-          float glint=.5+.26*sin(1.73*s+sin(a*.57))+.24*cos(s*.94-a*1.67);
-          float lace=smoothstep(.18,.96,glint*current);
-          float edge=.951-.031*sin(a*.83)-.022*cos(s*.51+a*.26);
-          float wet=(1.-smoothstep(edge-.084,edge,abs(u)))*(1.-smoothstep(.86,.997,t+.036*sin(1.4*s+a)));
-          float foam=smoothstep(.72,.88,t+.058*sin(s*.87+clock*4.1));
-          float crest=1.-smoothstep(0.,.12,abs(t-.186));
-          vec3 water=mix(vec3(.045,.354,.364),vec3(.36,.76,.701),.32+.33*glint+.22*current);
-          water=mix(water,vec3(.91,.998,.864),clamp(.15*crest+.39*lace+foam*(.26+.38*glint),0.,1.));
-          gl_FragColor=vec4(water,wet*(.57+.13*glint+.077*foam+.084*lace)*mix(.65,1.,restored));
+          float height=smoothstep(.2,3.,drop);
+          // t is uniform along the trajectory, so highlights accelerate down
+          // the parabolic sheet. A shaded seam separates each narrow ribbon.
+          float a=t*mix(8.,15.,height)-clock*(7.2+1.8*restored);
+          float s=u+.048*sin(a*.54+u*4.1)+.025*cos(a*1.15-u*8.);
+          float flow=.5+.34*sin(11.*s+.52*cos(a))+.16*sin(23.*s-a*.38);
+          float strand=sin(37.*s+1.9*flow)+.57*sin(17.*s+.35*a);
+          float fine=1.-smoothstep(.022,.13,fwidth(s));
+          float glint=smoothstep(.72,1.5,strand)*fine;
+          float froth=smoothstep(.53,.97,.5+.25*sin(2.3*a+16.*s)+.25*sin(1.3*a-24.*s));
+          float edge=.93-.052*sin(a*.73)-.035*cos(a*1.8+u*4.)+.036*strand;
+          float wet=(1.-smoothstep(edge-.12,edge,abs(u)))*(1.-smoothstep(.84,.996,t+.035*sin(42.*s+a)));
+          float foam=smoothstep(.67,.87,t+.067*sin(28.*s+clock*3.4));
+          float crest=1.-smoothstep(.0,.09,abs(t-.186-.028*flow));
+          vec3 water=mix(vec3(.022,.16,.236),vec3(.26,.69,.68),flow);
+          float white=clamp(.39*crest+.53*glint+foam*(.41+.34*froth)+.26*froth+.22*u*u,0.,1.);
+          water=mix(water,vec3(.96,1.,.876),white);
+          gl_FragColor=vec4(water,wet*(.46+.23*flow+.28*white)*mix(.73,1.,restored));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -130,6 +143,13 @@ const aqueductX = -16.1,
   aqueductZ = 3.28,
   aqueductYaw = 1.02,
   archSpan = 2.55;
+const spill = { across: .65, reach: .732 };
+// The waterfall, its splash, the ripples and the gap in the lilies share a point.
+export const cascadeFoot = {
+  x: aqueductX + spill.across * Math.cos(aqueductYaw) + spill.reach * Math.sin(aqueductYaw),
+  z: aqueductZ - spill.across * Math.sin(aqueductYaw) + spill.reach * Math.cos(aqueductYaw),
+  yaw: aqueductYaw,
+};
 export const aqueductPiers = Array.from({ length: 4 }, (_, pier) => {
   const along = (pier - 1.5) * archSpan;
   return { x: aqueductX + along * Math.cos(aqueductYaw), z: aqueductZ - along * Math.sin(aqueductYaw) };
@@ -252,7 +272,10 @@ export function createGardenAqueduct(clock: { value: number }, restored: { value
   headrace.rotation.x = -Math.PI / 2;
   headrace.position.set(0.39, 3.347, 0);
   group.add(headrace);
-  group.add(waterfall(.65, 3.351, .237, .495, .654, .655, clock, restored));
+  group.add(waterfall(spill.across, 3.351, .237, .495, spill.reach, .655, clock, restored));
+  const spray = cascadeSpray(clock, restored);
+  spray.position.set(spill.across, .041, spill.reach);
+  group.add(spray);
   return group;
 }
 

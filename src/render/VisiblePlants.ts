@@ -1,5 +1,14 @@
 import { Color, Frustum, InstancedMesh, Matrix4, Sphere, type Camera } from 'three';
 
+type Planting = Pick<InstancedMesh, 'count' | 'getMatrixAt' | 'getColorAt'>;
+const plantings = new WeakMap<InstancedMesh, Planting>();
+
+/** High detail can be enabled at any point, long after the first view has
+ * compacted the GPU buffer. The soil and understory need every original root. */
+export function planting(mesh: InstancedMesh): Planting {
+  return plantings.get(mesh) ?? mesh;
+}
+
 /** Compact static foliage into the front of each existing instance buffer. Preserve placement
  * order, per-instance tint and density prefix, including when quality changes at runtime. */
 export function visiblePlants(meshes: InstancedMesh[]) {
@@ -17,7 +26,14 @@ export function visiblePlants(meshes: InstancedMesh[]) {
     });
     // The mesh's original bounds include all instances, even when its visible prefix changes.
     mesh.computeBoundingSphere();
-    return { mesh, plants, slots: plants.slice(), limit: plants.length };
+    plantings.set(mesh, {
+      count: plants.length,
+      getMatrixAt(i, out) { return out.copy(plants[i].pose); },
+      getColorAt(i, out) { return out.copy(plants[i].color); },
+    });
+    // Use the same end point as the vertex shader's fade, if it has one.
+    const fadeEnd: number = mesh.userData.fadeEnd ?? Infinity;
+    return { mesh, plants, slots: plants.slice(), limit: plants.length, fadeEnd };
   });
   const view = new Frustum(),
     clip = new Matrix4();
@@ -41,13 +57,14 @@ export function visiblePlants(meshes: InstancedMesh[]) {
       previousFog = fogEnd;
       dirty = false;
       previous.copy(clip);
-      for (const { mesh, plants, slots, limit } of batches) {
+      for (const { mesh, plants, slots, limit, fadeEnd } of batches) {
         mesh.updateWorldMatrix(true, false);
         view.setFromProjectionMatrix(clip.multiplyMatrices(previous, mesh.matrixWorld));
         // Plane 4 is the camera's far plane. Beyond fully opaque linear fog no detail survives.
-        if (Number.isFinite(fogEnd) && 'far' in camera && typeof camera.far === 'number') {
+        const horizon = Math.min(fogEnd, fadeEnd);
+        if (Number.isFinite(horizon) && 'far' in camera && typeof camera.far === 'number') {
           const far = view.planes[4];
-          far.constant -= Math.max(0, camera.far - fogEnd);
+          far.constant -= Math.max(0, camera.far - horizon);
         }
         let count = 0,
           changed = false;

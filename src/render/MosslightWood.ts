@@ -180,6 +180,7 @@ function createAlder(random: Random, elder: boolean, bark: MeshStandardMaterial,
   }
   const arms = elder ? 3 : 1;
   const swayPhase = random() * 0.57;
+  const collars: { foot: Vector3; shoulder: Vector3 }[] = [];
   for (let trunk = 0; trunk < arms; trunk++) {
     const yaw = elder ? trunk * tau / arms + 0.1 : heading + trunk * 2.8;
     const dx = Math.cos(yaw), dz = Math.sin(yaw);
@@ -197,6 +198,7 @@ function createAlder(random: Random, elder: boolean, bark: MeshStandardMaterial,
       const v = spine(t); stem.push([v.x, v.y, v.z, radius * extra]);
     }
     branch(wood, stem, 13, yaw, elder);
+    collars.push({ foot: spine(0), shoulder: spine(.14) });
     const forks = elder ? 7 : 8;
     for (let i = 0; i < forks; i++) {
       const t = 0.41 + (i + random() * 0.70) / forks * 0.53;
@@ -220,15 +222,29 @@ function createAlder(random: Random, elder: boolean, bark: MeshStandardMaterial,
   }
   for (let i = 0; i < 8; i++) {
     const a = i * tau / 8 + 0.4 * random(), dx = Math.cos(a), dz = Math.sin(a);
-    const radius = elder ? 1.56 : 1.06;
-    branch(wood, [[dx * 0.16, 0.93, dz * 0.16, 0.22], [dx * 0.42, 0.23, dz * 0.42, 0.20],
-    [dx * radius * 0.61, 0.07, dz * radius * 0.61, 0.13], [dx * radius, -0.016, dz * radius, 0.014]], 8, a, elder);
+    // The first ring must start *inside* the leaning bole. On the elder
+    // choose the nearest of the three shoulders, then arch back to ground.
+    const project = (point: Vector3) => point.x * dx + point.z * dz;
+    const { foot, shoulder } = collars.reduce((best, stem) =>
+      project(stem.shoulder) > project(best.shoulder) ? stem : best);
+    const bend = Math.sin(a * 3 + heading);
+    const upper = foot.clone().lerp(shoulder, .79 + .18 * bend);
+    const knee = foot.clone().lerp(shoulder, .38);
+    const radius = (elder ? 1.53 : 1.06) * (1 + .12 * Math.sin(a * 7));
+    const reach = .35 * extra, curl = .12 * bend;
+    branch(wood, [
+      [upper.x + dx * .05, upper.y, upper.z + dz * .05, .126 * extra],
+      [knee.x + dx * reach - dz * curl, .29 + .05 * bend, knee.z + dz * reach + dx * curl, .19 * extra],
+      [dx * radius * .67 - dz * curl, .08, dz * radius * .67 + dx * curl, .12 * extra],
+      [dx * radius, -.064, dz * radius, .018],
+    ], 8, a, elder);
   }
   const trunk = new Mesh(wood.finish(), bark); trunk.name = elder ? 'Braided silverwood' : 'Ravine alder';
   trunk.castShadow = trunk.receiveShadow = true;
   const canopyGeometry = leaves.finish();
   canopyGeometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
   const canopy = new Mesh(canopyGeometry, foliage);
+  canopy.userData.reflectInPond = trunk.userData.reflectInPond = true;
   canopy.name = 'Alder leaves'; canopy.castShadow = true;
   group.add(trunk, canopy);
   return group;

@@ -13,7 +13,14 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { GardenPieces } from './GardenPieces';
 import { ridgeBrook } from './RidgeBrook';
 
-export const ridgeDeck = { centerX: -2.99, centerZ: 5.208, halfX: 2.29, halfZ: 0.575, top: 0.1725 };
+export const ridgeDeck = { midspan: 2.22, halfX: 2.29, halfZ: 0.575, top: 0.1725 };
+
+/** The low sill and the upper course sit at different heights. Share the
+ * profiles between the stonework and the feet that climb it. */
+export const ridgeSteps = [-.12, 4.55].flatMap(x => [
+  { x, y: .048, width: .56, height: .14, blockDepth: .48, offsets: [-.50, 0, .50], color: '#aaa89a' },
+  { x: x + (x < 0 ? -.32 : .32), y: .014, width: .38, height: .092, blockDepth: 1.24, offsets: [0], color: '#beb8a6' },
+]).map(step => ({ ...step, halfDepth: Math.max(...step.offsets) + step.blockDepth * .5 }));
 
 function ropeSpan(x: number, z: number, sag: number) {
   return new TubeGeometry(
@@ -51,9 +58,8 @@ export function createRidgeBridge(repaired: boolean) {
   const time = { value: 0 };
   group.add(ridgeBrook(time));
   const masonry = new GardenPieces(), timbers = new GardenPieces();
-  for (const x of [-0.12, 4.55]) {
-    for (const z of [-.50, 0, .50]) masonry.stone(x, .048, z, .56, .14, .48, '#aaa89a');
-    masonry.stone(x + (x < 0 ? -.32 : .32), .014, 0, .38, .092, 1.24, '#beb8a6');
+  for (const {x, y, width, height, offsets, blockDepth, color} of ridgeSteps) {
+    for (const z of offsets) masonry.stone(x, y, z, width, height, blockDepth, color);
   }
   for (const z of [-.44, .44]) {
     timbers.block(2.20, stringerTop - .064, z, 4.62, .128, .14, '#685740');
@@ -62,7 +68,9 @@ export function createRidgeBridge(repaired: boolean) {
       timbers.bead([.12 + i * .35, ridgeDeck.top, z], [.019, .008, .019], '#5b554f');
     }
   }
-  group.add(masonry.model('Bridge abutments', true));
+  const abutments = masonry.model('Bridge abutments', true);
+  abutments.userData.reflectInPond = true;
+  group.add(abutments);
   const pine = new MeshStandardMaterial({ color: '#a4815e', roughness: 0.94 });
   pine.onBeforeCompile = (shader) => {
     shader.vertexShader =
@@ -106,6 +114,7 @@ export function createRidgeBridge(repaired: boolean) {
       plank.add(pins.model('Iron pins'));
     }
     plank.castShadow = plank.receiveShadow = true;
+    plank.userData.reflectInPond = 'moving';
     group.add(plank);
     wood.push(plank);
   }
@@ -131,6 +140,7 @@ export function createRidgeBridge(repaired: boolean) {
       const peg = new Mesh(cap, pin);
       peg.position.set(x, 0.96, z);
       wraps.push(wrap);
+      post.userData.reflectInPond = true;
       group.add(post, wrap, peg);
     }
     for (const x of [0, 2.22]) {
@@ -141,12 +151,15 @@ export function createRidgeBridge(repaired: boolean) {
       taut.dispose();
       const line = new Mesh(rope, hemp);
       line.castShadow = true;
+      line.userData.reflectInPond = 'moving';
       group.add(line);
       lines.push(line);
     }
   }
 
-  group.add(timbers.model('Load-bearing larch stringers'));
+  const stringers = timbers.model('Load-bearing larch stringers');
+  stringers.userData.reflectInPond = true;
+  group.add(stringers);
 
   function update(age: number, delta: number) {
     time.value += delta;

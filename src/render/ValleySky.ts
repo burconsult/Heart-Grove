@@ -1,3 +1,5 @@
+import { sunDirection, festivalMoon } from './GardenSun';
+import { festivalSky } from './FestivalSky';
 import { season } from './Season';
 import {
   BackSide, Color, Vector3,
@@ -49,7 +51,7 @@ export function horizonReady(id: GameSceneId) {
 
 /** One wrapped sky painting. Every direction has land on the horizon, including behind the portals. */
 export function createValleySky(id: GameSceneId, hush: { value: number }, festivalDusk?: { value: number },
-  clock = {value: 0}, bearing = [12,22,-17]): Mesh<SphereGeometry, MeshBasicMaterial> {
+  clock = {value: 0}, bearing = sunDirection(id, 0)): Mesh<SphereGeometry, MeshBasicMaterial> {
   if (nextSky && nextSky.id !== id) nextSky.painting.dispose();
   const { painting } = nextSky?.id === id ? nextSky : requestSky(id);
   nextSky = undefined;
@@ -65,7 +67,7 @@ export function createValleySky(id: GameSceneId, hush: { value: number }, festiv
 }
 
 function makeSkyDome(texture: Texture, hush: { value: number }, festivalDusk: { value: number } | undefined,
-  id: GameSceneId, band: Texture, clock: { value: number }, bearing: number[]) {
+  id: GameSceneId, band: Texture, clock: { value: number }, bearing: Vector3) {
   texture.colorSpace = SRGBColorSpace;
   texture.magFilter = LinearFilter;
   const material = new MeshBasicMaterial({
@@ -80,7 +82,8 @@ function makeSkyDome(texture: Texture, hush: { value: number }, festivalDusk: { 
     shader.uniforms.tide = season(clock).tide;
     shader.uniforms.gardenTime = clock;
     shader.uniforms.skyline = { value: band };
-    shader.uniforms.sunward = { value: new Vector3(bearing[0],0,bearing[2]).normalize() };
+    shader.uniforms.sunward = { value: bearing };
+    if (festivalDusk) shader.uniforms.moon = { value: festivalMoon };
     shader.uniforms.daybreak = { value: new Color({hub:'#ffcf96', sunken_garden:'#fff1bb',
       cinder_meadow:'#ff955c', mosslight_hollow:'#89ffe4', cloudmill_ridge:'#ffe1c0'}[id]) };
     shader.fragmentShader = `uniform float gardenTime,tide;
@@ -106,9 +109,7 @@ function makeSkyDome(texture: Texture, hush: { value: number }, festivalDusk: { 
       float vault = smoothstep(.34,.65,ray.y);
       diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.12,.29,.52)*(.93-.51*valleyHush),vault*.84);
       ${id !== 'hub' ? `
-        float altitude = ${id === 'cinder_meadow' ? '.209' : '.295'};
-        vec3 pole = normalize(sunward + vec3(0.,altitude,0.));
-        float sunDist = length(ray-pole);
+        float sunDist = length(ray-sunward);
         float opening = 1.-.75*valleyHush;
         float halo = exp(-sunDist*4.5) + 1.15*exp(-sunDist*24.);
         diffuseColor.rgb += daybreak*opening*(halo*.64 + 1.6*(1.-smoothstep(.026,.03,sunDist)));
@@ -128,39 +129,33 @@ function makeSkyDome(texture: Texture, hush: { value: number }, festivalDusk: { 
     `);
     if (festivalDusk) {
       shader.uniforms.festivalDusk = festivalDusk;
-      shader.fragmentShader = 'uniform float festivalDusk;\n' +
+      shader.fragmentShader = festivalSky + 'uniform float festivalDusk;\n' +
         shader.fragmentShader.replace('#include <color_fragment>', `
           #include <color_fragment>
           vec3 dir = normalize(vDirection);
           // Dawn above the pass. Centre and falloff are angular so the sun
           // remains fixed in the landscape while the camera travels.
-          vec3 sun = normalize(vec3(.22,.225,-1.));
+          vec3 sun = sunward;
           float d = length(dir - sun);
-          float sunbeam = exp(-d * 5.0);
-          diffuseColor.rgb += (sunbeam * .67 + exp(-d*24.) * 1.45) * vec3(1.,.61,.25) * (1.-festivalDusk);
-          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(1.6,1.4,.97),(1.-smoothstep(.027,.03,d))*(1.-festivalDusk));
+          // Amber light bleeds through a thin layer of cirrus. Keep the
+          // corona on the dome, behind branches and moving characters.
+          vec3 east = normalize(cross(sun,vec3(0.,1.,0.)));
+          vec2 disc = vec2(dot(dir,east),dot(dir,cross(east,sun)));
+          float azimuth = atan(disc.y,disc.x+.00001);
+          float spoke = .5+.5*cos(10.*azimuth+.28*sin(3.*azimuth));
+          float plume = spoke*spoke*spoke*(.64+.31*cos(6.*azimuth));
+          float fleck = .5+.5*sin(57.*azimuth+.47*sin(27.*azimuth)-.22*gardenTime);
+          float cirrus = sin(disc.y*135.+2.4*sin(disc.x*13.+.09*gardenTime));
+          float veil = .95+.05*cirrus*(.5+.5*sin(disc.y*75.+.36*gardenTime));
+          float corona = 1.54*exp(-18.*d) * veil;
+          float strays = exp(-9.*d)*(.12*fleck+.69*plume);
+          float sunbeam = .52*exp(-5.*d) + corona + strays;
+          vec3 morning = diffuseColor.rgb + sunbeam*vec3(1.,.621,.27);
+          morning += vec3(1.97,1.59,.82)*exp(-64.*abs(d-.022));
+          morning = mix(morning,vec3(5.24,4.61,2.43),1.-smoothstep(.021,.0265,d));
+          diffuseColor.rgb = mix(diffuseColor.rgb,morning,1.-festivalDusk);
           if (festivalDusk > 0.001) {
-            float height = smoothstep(-.04, .40, dir.y);
-            float cloud = dot(diffuseColor.rgb, vec3(.22, .66, .12));
-            vec3 shade = mix(vec3(.066,.04,.126), vec3(.009,.022,.087), height);
-            vec3 peach = mix(vec3(.55,.22,.27), vec3(.056,.086,.22), height);
-            vec3 evening = mix(shade, peach, pow(clamp(cloud,0.,1.), .72));
-
-            // A thin first crescent and a few fixed stars above the painted ridgeline.
-            vec3 moon = normalize(vec3(-.65,.26,-.69));
-            vec3 east = normalize(cross(moon, vec3(0.,1.,0.)));
-            vec2 lunar = vec2(dot(dir,east),dot(dir,cross(east,moon)));
-            float lunarDistance = length(lunar);
-            float face = 1.-smoothstep(.031,.033,lunarDistance);
-            float shadow = smoothstep(.027,.03,length(lunar - vec2(.012,.008)));
-            evening += step(.97,dot(dir,moon)) * (face * shadow * vec3(1.85,1.63,1.12)
-              + exp(-lunarDistance*31.) * vec3(.16,.12,.078));
-            vec2 cell = vec2(atan(dir.x,-dir.z), asin(clamp(dir.y,-1.,1.))) * vec2(26.,30.);
-            vec2 grid = floor(cell);
-            float star = fract(sin(dot(grid,vec2(127.1,311.7)))*43758.5453);
-            vec2 offset = .24 + .52 * fract(sin(vec2(dot(grid,vec2(33.7,78.2)),dot(grid,vec2(52.4,161.9))))*13879.53);
-            float glint = 1. - smoothstep(.018,.085,length(fract(cell)-offset));
-            evening += step(.91,star) * glint * smoothstep(.09,.33,dir.y) * vec3(.80,.84,.98);
+            vec3 evening = nightPainting(dir,diffuseColor.rgb,(vMapUv.x+.37)*.5,gardenTime);
             diffuseColor.rgb = mix(diffuseColor.rgb, evening, festivalDusk);
           }
         `);
@@ -168,25 +163,19 @@ function makeSkyDome(texture: Texture, hush: { value: number }, festivalDusk: { 
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       // SphereGeometry's U runs continuously around the dome. Use the unscaled
       // azimuth, not the mirrored painting coordinates. Avoid derivative seams.
-      vec2 slopeUV = vec2((vMapUv.x+.37)*.5,ray.y*2.55);
-      // Two extra escarpments behind the painted treeline. Integer
-      // harmonics keep the panorama seam closed at every bearing.
-      float theta=slopeUV.x*6.2831853;
-      float teeth=.056*abs(sin(6.*theta))+.032*sin(13.*theta)+.012*cos(41.*theta);
-      float skylineY=normalize(vDirection).y;
-      float ridgeHeight=${id==='cloudmill_ridge'?'.19':'.125'}+teeth;
-      float farBank=smoothstep(-.002,.004,ridgeHeight-skylineY);
-      float nearBank=smoothstep(-.002,.004,ridgeHeight*.56+.024*sin(17.*theta)-skylineY);
-      outgoingLight=mix(outgoingLight,vec3(.32,.41,.57),farBank*.34);
-      outgoingLight=mix(outgoingLight,vec3(.18,.27,.37),nearBank*.41);
+      vec2 slopeUV = vec2((vMapUv.x+.37)*.5,ray.y*2.8);
       vec4 ridge = texture2D(skyline,slopeUV);
-      outgoingLight = mix(outgoingLight,ridge.rgb,ridge.a*(.64-.22*valleyHush)${festivalDusk ? "*(1.-.77*festivalDusk)" : ""});
+      vec3 pines = ridge.rgb;
+      ${festivalDusk ? `
+      pines = mix(pines, pines * vec3(.27,.32,.67) + vec3(.011,.016,.056), festivalDusk);` : ''}
+      float haze = smoothstep(.018,.189,ray.y);
+      outgoingLight = mix(outgoingLight,pines,ridge.a*(.45+.33*haze-.135*valleyHush));
       #include <opaque_fragment>`);
     // Match the last hill to the base of the painting, in the same output
     // colour space as the scene fog. The zenith keeps its original contrast.
     shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', `
       #ifdef USE_FOG
-        float horizon = 1. - smoothstep(-.024, .145, normalize(vDirection).y);
+        float horizon = 1. - smoothstep(-.035, .109, normalize(vDirection).y);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, .78 * horizon);
       #endif
     `);

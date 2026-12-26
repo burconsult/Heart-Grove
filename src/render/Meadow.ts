@@ -57,7 +57,7 @@ function sprig(id: GameSceneId) {
   return geo;
 }
 
-function wet(id: GameSceneId, x: number, z: number) {
+export function wet(id: GameSceneId, x: number, z: number) {
   if (id === 'sunken_garden') return gardenWaterAt(x, z, .12) || inSunkenChannel(x, z);
   if (id === 'mosslight_hollow') return overlapsSpring(x, z);
   return id === 'cloudmill_ridge' && inRidgeBrook(x, z);

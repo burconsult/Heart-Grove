@@ -3,19 +3,44 @@ import { BufferAttribute, InstancedMesh, Mesh, PerspectiveCamera, Vector3, type 
 interface Cut { full: number; coarse: number }
 const cuts = new WeakMap<BufferGeometry, Cut | null>();
 
+/** Some layered surfaces have coincident vertices with distinct animation
+ * channels. Register a topology-aware second range before sculptDetail()
+ * so that these surfaces use the same distance, shadow and portrait rules. */
+export function setSculptDetail(geometry: BufferGeometry, distant: number[]) {
+  const index = geometry.index;
+  if (!index || !distant.length || distant.length >= index.count || cuts.has(geometry)) return;
+  const count = index.count + distant.length;
+  const data = geometry.getAttribute('position').count < 65535 ? new Uint16Array(count) : new Uint32Array(count);
+  data.set(index.array);
+  data.set(distant,index.count);
+  geometry.setIndex(new BufferAttribute(data,1));
+  geometry.setDrawRange(0,index.count);
+  cuts.set(geometry,{ full:index.count, coarse:distant.length });
+}
+
 /** Keep the original rig, UVs, and morph targets. Append a second index range which
  * only references existing vertices, choosing the nearest sample to each cell centre. */
-function cluster(geometry: BufferGeometry, pitch: number): Cut | null {
+function cluster(geometry: BufferGeometry, pitch: number, portrait: boolean): Cut | null {
   const index = geometry.index;
   if (!index || index.count < 900 || geometry.groups.length || geometry.drawRange.count !== Infinity) return null;
   const points = geometry.getAttribute('position');
+  const dye = portrait && geometry.getAttribute('color');
+  const normal = portrait && geometry.getAttribute('normal');
   const cells = new Map<number, number>();
   const cost = new Float32Array(points.count);
   const keys = new Float64Array(points.count);
   for (let i = 0; i < points.count; i++) {
     const x = points.getX(i) / pitch, y = points.getY(i) / pitch, z = points.getZ(i) / pitch;
     const a = Math.round(x), b = Math.round(y), c = Math.round(z);
-    const key = keys[i] = (a * 65536 + b) * 65536 + c;
+    let key = (a * 65536 + b) * 65536 + c;
+    if (dye && normal) {
+      // A brim and its underside can share a cell. Preserve the first
+      // distinction between warm, cool and leaf dyes, plus light trim.
+      const r=dye.getX(i), g=dye.getY(i), blue=dye.getZ(i);
+      const tone = r>blue && r>g ? 0 : g>blue ? 1 : 2;
+      key = key*16 + tone + (r+g+blue>.92 ? 4 : 0) + (normal.getY(i)>0 ? 8 : 0);
+    }
+    keys[i]=key;
     cost[i] = (x - a) ** 2 + (y - b) ** 2 + (z - c) ** 2;
     const last = cells.get(key);
     if (last === undefined || cost[i] < cost[last]) cells.set(key, i);
@@ -47,7 +72,10 @@ export function sculptDetail(root: Object3D, pitch: number, distance = Infinity)
   root.traverse(mesh => {
     if (!(mesh instanceof Mesh) || mesh instanceof InstancedMesh || mesh.userData.isGroundingShadow) return;
     const geo = mesh.geometry;
-    if (!cuts.has(geo)) cuts.set(geo, cluster(geo, pitch));
+    if (!cuts.has(geo)) {
+      const portrait=!Array.isArray(mesh.material) && mesh.material.userData.finish === 'face';
+      cuts.set(geo, cluster(geo, pitch, portrait));
+    }
     const cut = cuts.get(geo);
     if (!cut) return;
     let far = false;

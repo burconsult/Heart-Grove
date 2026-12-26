@@ -8,11 +8,13 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
+  ShaderMaterial,
   Vector3,
 } from 'three';
 import { gardenGeometry } from './BotanicalGeometry';
 import { fieldstoneMaterial, splitStone } from './Fieldstone';
 import { gardenRandom } from './ValleySky';
+import { riverFern } from './RiverFerns';
 import type { TraversalCollider } from '../player/TraversalCollisionSystem';
 
 const tau = Math.PI * 2;
@@ -93,9 +95,26 @@ export function createAlderSprings(center: Vector3, colliders: TraversalCollider
     slate = gardenGeometry(),
     reeds = gardenGeometry(),
     banks = gardenGeometry();
-  const bankOpacity: number[] = [];
+  const bankOpacity: number[] = [], depth: number[] = [];
   const random = gardenRandom(6228),
     mouthEdges: number[][] = [];
+  // Weathering changes independently of the ledge, its colliders and the
+  // stream's measured spillway. Slivers settle out at both cut ends.
+  const wear = gardenRandom(12409);
+  function shingle(x: number, z: number, width: number, depth: number, yaw: number) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    for (const side of [-1, 1]) {
+      const v = (wear()-.5)*depth;
+      for (let i = 0; i < 3; i++) {
+        const a = width * side * (.463 + i * .08);
+        const b = v + (wear()-.5) * depth * .67;
+        const w = (.242 + .13*wear()) * (1 - i*.32);
+        splitStone(slate, wear, x + a*c - b*s, -.032, z + a*s + b*c,
+          w, .058 + .29*w, w*(.47+.42*wear()), yaw + wear() - .5,
+          '#415863', i ? '#8c9388' : '#778677');
+      }
+    }
+  }
   const wet = ['#475c61', '#50666a', '#5a6e70', '#596367'];
   const tops = ['#829780', '#87958d', '#9ca28e', '#92a286'];
   function shelf(x: number, z: number, width: number, depth: number, height: number, yaw: number, solid: boolean) {
@@ -149,6 +168,7 @@ export function createAlderSprings(center: Vector3, colliders: TraversalCollider
   }
   for (const [side, basin] of basins.entries()) {
     const central = water.vertex(basin.x, basin.y, basin.z, '#345963');
+    depth.push(basin.width);
     let previous: number[] = [];
     for (const [radius, color] of depths) {
       const ring = Array.from({ length: sectors }, (_, i) => {
@@ -157,10 +177,9 @@ export function createAlderSprings(center: Vector3, colliders: TraversalCollider
         const arc = Math.abs(
           Math.atan2(Math.sin(a - (basin.mouth * tau) / sectors), Math.cos(a - (basin.mouth * tau) / sectors)),
         );
-        const tint = new Color(color).lerp(
-          new Color('#45716e'),
-          Math.min(1, Math.max(0, 1 - arc / ((tau / sectors) * 3.1))) * radius,
-        );
+        const mouth = Math.max(0, 1 - arc / ((tau / sectors) * 3.1));
+        const tint = new Color(color).lerp(new Color('#45716e'), mouth * radius);
+        depth.push((1-radius) * basin.width + mouth * radius * .45);
         return water.vertex(pt.x, pt.y, pt.z, tint);
       });
       for (let i = 0; i < sectors; i++) {
@@ -248,6 +267,7 @@ export function createAlderSprings(center: Vector3, colliders: TraversalCollider
         angle + basin.yaw + 1.52,
         i++ % 3 !== 0,
       );
+      if (width > .62) shingle(pt.x,pt.z,width,depth,angle + basin.yaw + 1.52);
       if (i % 3 === 0) {
         const bank = shoreline(basin, angle + 0.15, 1.08);
         rush(bank.x, bank.z, 0.38 + random() * 0.37);
@@ -274,6 +294,7 @@ export function createAlderSprings(center: Vector3, colliders: TraversalCollider
         : Array.from({ length: 7 }, (_, i) => {
             const s = (i - 3) / 3;
             const color = Math.abs(s) > 0.9 ? '#89917b' : Math.abs(s) > 0.5 ? '#638578' : '#456d6a';
+            depth.push(half * (1-Math.abs(s)));
             return water.vertex(p.x + across.x * s * half, p.y, p.z + across.z * s * half, color);
           });
     for (let i = 0; i < 6; i++) {
@@ -299,27 +320,46 @@ export function createAlderSprings(center: Vector3, colliders: TraversalCollider
     [8.31, -10.19, 1.04, 0.76, 0.36, -0.38],
   ])
     shelf(x, z, w, d, h, yaw, true);
-  const seep = gardenGeometry();
+  // Follow the lip of the lower shelf before dropping into the pool. The
+  // narrow seam used to run underneath the stone occupying its channel.
+  const seep = gardenGeometry(), path: number[] = [];
   let edges: number[] = [];
   for (const [x, y, z, width] of [
-    [8.7, 0.378, -9.89, 0.082],
-    [8.53, 0.318, -9.83, 0.11],
-    [8.4, 0.184, -9.75, 0.11],
-    [8.3, 0.064, -9.64, 0.15],
-    [8.15, 0.056, -9.55, 0.21],
+    [8.63, .583, -10.15, .093],
+    [8.52, .56, -10.11, .104],
+    [8.45, .503, -10.07, .112],
+    [8.41, .417, -10.037, .112],
+    [8.375, .38, -10.012, .137],
+    [8.27, .377, -9.992, .128],
+    [8.135, .372, -9.972, .124],
+    [8.012, .367, -9.954, .137],
+    [7.926, .353, -9.929, .129],
+    [7.856, .31, -9.907, .119],
+    [7.813, .231, -9.883, .124],
+    [7.778, .115, -9.852, .125],
+    [7.748, .062, -9.843, .135],
+    [7.655, .055, -9.817, .209],
   ]) {
-    const row = [
-      seep.vertex(x - width * 0.42, y, z - width, '#7eaaa6'),
-      seep.vertex(x, y + 0.003, z, '#bbd3c3'),
-      seep.vertex(x + width * 0.42, y, z + width, '#74948b'),
-    ];
+    const row = [-1,-.62,0,.55,1].map(side => {
+      const t = (8.63-x)*.6 + (.583-y)*.8;
+      path.push(side, t);
+      return seep.vertex(x + .26*width*side, y + .013*(1-side*side), z + width*side, '#92e8d7');
+    });
     if (edges.length)
-      for (let i = 0; i < 2; i++) {
+      for (let i = 0; i < row.length-1; i++) {
         seep.tri(edges[i], edges[i + 1], row[i]);
         seep.tri(edges[i + 1], row[i + 1], row[i]);
       }
     edges = row;
   }
+  // Root fern clumps in the wet clefts and the shady ends of each bank.
+  for (const [x,y,z,size] of [
+    [8.51,.424,-9.52,.33], [8.31,.411,-9.33,.22], [8.81,.403,-9.33,.24],
+    [8.13,.281,-10.19,.34], [8.38,.318,-10.1,.21],
+    [9.02,.582,-10.07,.41], [8.93,.647,-10.73,.32],
+    [7.34,.007,-10.23,.54], [7.15,.007,-10.31,.29], [8.21,.013,-8.26,.56],
+    [-6.88,.009,-4.33,.46], [-6.33,.009,-4.44,.31], [-8.38,.012,-8.31,.54],
+  ]) riverFern(reeds,x,y,z,size,x*2.68);
   // Lumen keeps a sample vial on a split shelf beside the spring path.
   shelf(-18.68, -5.33, 1.54, 0.93, 0.43, -0.24, true);
   splitStone(slate, random, -18.53, 0.365, -5.22, 1.35, 0.39, 0.81, -0.18, '#65716c', '#93a08a');
@@ -359,32 +399,88 @@ export function createAlderSprings(center: Vector3, colliders: TraversalCollider
   surfaceMaterial.onBeforeCompile = (shader) => {
     shader.uniforms.waterTime = waterTime;
     shader.vertexShader =
-      'varying vec3 vPool;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPool=position;');
+      'attribute float bank; varying float vBank; varying vec3 vPool;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPool=position; vBank=bank;');
     shader.fragmentShader =
-      'varying vec3 vPool; uniform float waterTime;\n' +
+      '#define ALDER_WATER\nvarying float vBank; varying vec3 vPool; uniform float waterTime;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
       #include <color_fragment>
       vec2 pt=vPool.xz;
       float swell=sin(pt.x*3.4+1.7*sin(pt.y*3.9)+waterTime*0.64);
-      float eddy=length((pt-vec2(8.15,-9.55))*vec2(0.78,1.0));
-      float pulse=cos(eddy*30.0-waterTime*2.4);
-      float fine=sin(pt.x*12.0+pt.y*24.0+2.2*swell+waterTime*0.73);
-      float glint=smoothstep(0.86,1.0,fine)*smoothstep(0.32,0.96,swell)/(1.0+fwidth(fine));
-      diffuseColor.rgb*=0.95+0.06*swell;
-      diffuseColor.rgb+=vec3(0.045,0.095,0.088)*(glint+0.85*smoothstep(0.61,0.98,pulse)*exp(-eddy*2.8));
+      float eddy=length((pt-vec2(7.721,-9.83))*vec2(.78,1.));
+      float pulse=cos(eddy*32.-waterTime*5.4+swell*.68);
+      float springDepth=smoothstep(.0,.93,vBank);
+      float current=sin(pt.x*9.+pt.y*18.+2.2*swell+waterTime*1.36);
+      float fade=1.-smoothstep(.052,.189,length(fwidth(pt)));
+      float glint=smoothstep(.82,1.,current)*smoothstep(.15,.98,swell)*fade;
+      #ifndef HG_WATER
+      diffuseColor.rgb=shallows(diffuseColor.rgb,vStepWorld,vec2(-.91,.42),waterTime,springDepth);
+      #endif
+      diffuseColor.rgb*=.89+.09*swell+.16*glint;
+      diffuseColor.rgb+=vec3(.003,.042,.067)*(1.+waterAwake)*springDepth;
+      diffuseColor.rgb+=vec3(.061,.169,.158)*(glint+.9*smoothstep(.53,.98,pulse)*exp(-eddy*2.6));
     `,
-      );
+      ).replace('#include <opaque_fragment>',`
+        #include <opaque_fragment>
+        vec3 tint=vec3(.05,.33,.31);
+        float side=1.-saturate(abs(dot(normal,normalize(vViewPosition))));
+        float shimmer=smoothstep(.46,.91,sin(pt.x*1.63+pt.y*1.24+.53*current));
+        float coldGlow=.12+.64*waterAwake;
+        float edge=1.-smoothstep(.007,.043+fwidth(vBank),abs(vBank-.13-.038*swell));
+        #ifndef HG_WATER
+        gl_FragColor.rgb*=mix(vec3(.54,.69,.69),vec3(1.),smoothstep(.018,.31,vBank));
+        #endif
+        gl_FragColor.rgb+=tint*coldGlow*(side*side*.43+.13)*shimmer;
+        gl_FragColor.rgb+=vec3(.23,.69,.55)*(edge*.31*glint + .57*exp(-eddy*5.));
+      `);
   };
   waterSteps(surfaceMaterial);
   const surface = new Mesh(water.finish(), surfaceMaterial);
+  surface.geometry.setAttribute('bank', new Float32BufferAttribute(depth, 1));
   surface.receiveShadow = true;
+  surface.userData.reflectionPlane = true;
   surface.name = 'Connected alder spring and rill';
-  const seepMesh = new Mesh(seep.finish(), surfaceMaterial);
+  const seepMesh = new Mesh(seep.finish(), new ShaderMaterial({
+    uniforms: { waterTime },
+    transparent: true, depthWrite: false, side: DoubleSide,
+    vertexShader: `varying vec2 run;
+      void main() {
+        run=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `varying vec2 run; uniform float waterTime;
+      void main() {
+        float current=run.y*23.-waterTime*6.;
+        float u=run.x+.06*sin(current*.6+run.x*3.);
+        float silk=.54+.24*sin(11.*u+.49*current)+.22*sin(9.*u-current);
+        float alpha=(1.-smoothstep(.71,.98,abs(u)))*(1.-smoothstep(.87,1.,run.y));
+        vec3 water=mix(vec3(.021,.194,.196),vec3(.48,.854,.78),silk);
+        gl_FragColor=vec4(water+vec3(.17,.25,.23)*smoothstep(.76,1.,run.y),alpha*(.66+.27*silk));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }));
+  seepMesh.geometry.setAttribute('uv', new Float32BufferAttribute(path, 2));
   seepMesh.name = 'Hillside spring seam';
   const stones = new Mesh(slate.finish(), fieldstoneMaterial());
+  const compileStone = stones.material.onBeforeCompile;
+  stones.material.customProgramCacheKey = () => 'wet-alder-slate';
+  stones.material.onBeforeCompile = function(shader,renderer) {
+    compileStone.call(this,shader,renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float bankTop = smoothstep(.33,.92,dot(normal,viewMatrix[1].xyz));
+      float mossPatch = sin(vStone.x*9.+2.1*sin(vStone.z*8.1))*cos(vStone.z*9.3+.6*sin(vStone.x*16.));
+      float mossGrit = sin(vStone.x*87.+vStone.z*57.)*sin(vStone.z*95.-vStone.y*54.);
+      float moss = smoothstep(.11,.83,bankTop+.48*mossPatch-.38+.18*mossGrit/(1.+length(fwidth(vStone*72.))));
+      outgoingLight=mix(outgoingLight,outgoingLight*vec3(.68,1.24,.82),moss);
+      float wet = 1.-smoothstep(.074,.181,vStone.y+.017*mossPatch);
+      outgoingLight *= mix(vec3(1.),vec3(.55,.84,.91),wet);
+      outgoingLight += vec3(.009,.028,.028)*wet*wet;
+      #include <opaque_fragment>
+    `);
+  };
   stones.name = 'Mossy split slate and crossing stones';
   stones.castShadow = stones.receiveShadow = true;
   const sedge = new Mesh(
@@ -393,6 +489,7 @@ export function createAlderSprings(center: Vector3, colliders: TraversalCollider
   );
   sedge.name = 'Bank sedges';
   sedge.receiveShadow = true;
+  sedge.userData.reflectInPond = stones.userData.reflectInPond = true;
   group.add(surface, seepMesh, stones, sedge, margin);
   return {
     group,

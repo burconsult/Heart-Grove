@@ -5,7 +5,6 @@ import {
   CanvasTexture,
   Color,
   CylinderGeometry,
-  DoubleSide,
   Float32BufferAttribute,
   Group,
   LatheGeometry,
@@ -17,6 +16,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
+import { millCanvas } from './MillCanvas';
 import { GardenPieces } from './GardenPieces';
 import { beam, batchTimber } from './RidgeJoinery';
 import { gardenRandom } from './ValleySky';
@@ -27,13 +27,13 @@ function millSurface(roof: boolean) {
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
   const random = gardenRandom(roof ? 877 : 361);
-  ctx.fillStyle = roof ? '#505465' : '#b2aca0';
+  ctx.fillStyle = roof ? '#404157' : '#a29988';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const palette = roof
     ? ['#686c83', '#737788', '#737789', '#808699', '#656b80']
     : ['#e3dcca', '#d6cdbb', '#d9d3c4', '#c9c4b6', '#ddd8cc', '#e5dfcd'];
-  const rows = roof ? 11 : 18,
-    cols = roof ? 20 : 15;
+  const rows = roof ? 8 : 16,
+    cols = roof ? 25 : 20;
   const w = canvas.width / cols,
     h = canvas.height / rows;
   for (let row = 0; row < rows; row++) {
@@ -47,14 +47,22 @@ function millSurface(roof: boolean) {
       const y = row * h,
         sag = random() * 3,
         skew = (random() - 0.5) * 7;
-      ctx.fillStyle = palette[Math.floor(random() * palette.length)];
+      const clay = palette[Math.floor(random() * palette.length)];
+      const wash = ctx.createLinearGradient(0,y,0,y+h);
+      wash.addColorStop(0,roof ? '#37364b' : '#b5a899');
+      wash.addColorStop(.29,clay);
+      wash.addColorStop(.84,clay);
+      wash.addColorStop(1,roof ? '#9591af' : '#f6ecd4');
+      ctx.fillStyle = wash;
       for (const shift of [0, canvas.width]) {
         ctx.beginPath();
         ctx.moveTo(left + shift + 2, y + 1 + sag);
         ctx.lineTo(right + shift - 1, y + 1);
-        ctx.lineTo(right + shift + skew - 2, y + h - 4);
+        ctx.lineTo(right + shift + skew*.46 - 2, y + h - 4);
         ctx.lineTo(right + shift - 6, y + h - 1);
-        ctx.lineTo(left + shift + 3, y + h - 2);
+        if (roof) ctx.quadraticCurveTo(left+shift+w*.52,y+h+5,left+shift+2,y+h-4);
+        else ctx.lineTo(left + shift + 3, y + h - 2);
+        ctx.lineTo(left + shift + 1, y + h - 7);
         ctx.closePath();
         ctx.fill();
       }
@@ -69,13 +77,17 @@ function millSurface(roof: boolean) {
   texture.colorSpace = SRGBColorSpace;
   texture.wrapS = RepeatWrapping;
   texture.anisotropy = 4;
-  const material = new MeshStandardMaterial({ map: texture, roughness: 0.94 });
+  const material = new MeshStandardMaterial({
+    map:texture, roughness:.94, bumpMap:texture, bumpScale:roof ? .048 : .022,
+  });
+  material.userData.finish='stone';
   material.addEventListener('dispose', () => texture.dispose());
   return material;
 }
 
 function canvasSail() {
   const positions: number[] = [],
+    uv: number[] = [],
     indices: number[] = [],
     colors: number[] = [];
   const dye = new Color();
@@ -88,10 +100,11 @@ function canvasSail() {
     for (let col = 0; col <= columns; col++) {
       const u = col / columns;
       const hem = Math.min(col, columns - col);
+      uv.push(u,row/rows);
       positions.push(
         .014 + (.31 + .412 * t) * u,
         .67 + 2.5 * t - .11 * u * t,
-        .062 + .143 * Math.sin(Math.PI * u) * Math.sin(Math.PI * row / rows),
+        .064 + .082 * Math.sin(Math.PI * u) * Math.sin(Math.PI * row / rows),
       );
       const stripe = border === 3 || border === 4;
       const stitch = border === 1;
@@ -106,6 +119,7 @@ function canvasSail() {
   const geo = new BufferGeometry();
   geo.setAttribute('position', new Float32BufferAttribute(positions, 3));
   geo.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geo.setAttribute('uv',new Float32BufferAttribute(uv,2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
@@ -124,23 +138,25 @@ export function createRidgeMill() {
   const wood = new MeshStandardMaterial({ color: '#705847', roughness: 0.94 });
   const coping = new MeshStandardMaterial({ color: '#c7b89d', roughness: 0.91 });
   const frame = new MeshStandardMaterial({ color: '#505458', roughness: 0.84 });
+  const blue = new MeshStandardMaterial({ color: '#376c80', roughness: .92 });
+  const gilding = new MeshStandardMaterial({ color: '#e7ad57', roughness: .9 });
   const glass = new MeshStandardMaterial({
     color: '#77716a',
     emissive: '#ffd48e',
     emissiveIntensity: 0.13,
     roughness: 0.44,
   });
-  const linen = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 1 });
+  const linen = millCanvas();
   function turned(profile: number[][], material: MeshStandardMaterial) {
-    group.add(
-      new Mesh(
-        new LatheGeometry(
-          profile.map(([r, y]) => new Vector2(r, y)),
-          40,
-        ),
-        material,
-      ),
-    );
+    const shape = new LatheGeometry(profile.map(([r,y])=> new Vector2(r,y)),40);
+    if (material.map) {
+      // Equal courses in metres, even across the shorter profile segments
+      // at the foot of the tower. A sloping roof runs from eave to cap.
+      const y0 = profile[0][1], height = profile[profile.length-1][1]-y0;
+      const uv = shape.getAttribute('uv'), position = shape.getAttribute('position');
+      for (let i=0;i<uv.count;i++) uv.setY(i,(position.getY(i)-y0)/height);
+    }
+    group.add(new Mesh(shape,material));
   }
   turned(
     [
@@ -193,6 +209,16 @@ export function createRidgeMill() {
   );
   // The doorcase clears the splayed mill footing below and beds into the tapered stone above.
   const entrance = new GardenPieces();
+  // A pierced copper wind vane picks out the roofline against the hills.
+  entrance.spar([0,6.07,0],[0,6.872,0],.052,'#625046',.016);
+  entrance.bead([0,6.217,0],[.139,.145,.139],'#ce8548');
+  entrance.bead([0,6.852,0],[.067,.084,.067],'#ffd075');
+  entrance.spar([-.52,6.53,0],[.65,6.53,0],.023,'#a96138',.017);
+  for(const s of [-1,1]) {
+    entrance.spar([.29,6.53,0],[.63,6.53+s*.157,0],.08,'#499098',.045);
+    entrance.spar([-.59,6.53,0],[-.39,6.53+s*.129,0],.055,'#ebaa5b',.024);
+  }
+  entrance.bead([0,6.53,0],[.107,.107,.072],'#ffbe56');
   entrance.block(0, .94, 1.39, .83, 1.54, .22, '#564738');
   for (let i = 0; i < 8; i++) {
     entrance.block((i - 3.5) * .101, .94, 1.507, .097, 1.54, .082, i % 2 ? '#627f78' : '#56726e');
@@ -241,18 +267,41 @@ export function createRidgeMill() {
       block.position.set(x, yy, z);
       face.add(block);
     }
+    // Open shutters and wrought hinges sit proud of the window frame.
+    for (const s of [-1,1]) {
+      for (let plank=0;plank<3;plank++) {
+        const board = new Mesh(new BoxGeometry(.049,.502,.052),blue);
+        board.position.set(s*(.219+.051*plank),0,-.02);
+        face.add(board);
+      }
+      for(const dy of [-.168,.168]) {
+        const strap = new Mesh(new BoxGeometry(.136,.031,.017),frame);
+        strap.position.set(s*.265,dy,.01);
+        face.add(strap);
+        const catchPin = new Mesh(new SphereGeometry(.017,7,5),gilding);
+        catchPin.position.set(s*.305,dy,.024);
+        face.add(catchPin);
+      }
+    }
     group.add(face);
     group.updateMatrixWorld(true);
     for (const part of [...face.children]) group.attach(part);
     group.remove(face);
   }
   // An open maintenance gallery wraps below the cap. Leave clearance for the sails.
+  turned([[1.385,4.431],[1.398,4.441],[1.398,4.491],[1.392,4.497]],blue);
+  turned([[1.393,4.486],[1.401,4.492],[1.4,4.505]],gilding);
   for (let i = 0; i < 24; i++) {
     const rail = (step: number, y: number) => {
       const a = Math.PI * step / 12;
       return new Vector3(Math.sin(a)*1.31, y, Math.cos(a)*1.31);
     };
     beam(group,rail(i,4.52),rail(i,4.9),.032,.032,wood);
+    if (i%2===0) {
+      const finial = new Mesh(new SphereGeometry(.049,7,5),gilding);
+      finial.position.copy(rail(i,4.91));
+      group.add(finial);
+    }
     for (const y of [4.68,4.9]) beam(group,rail(i,y),rail(i+1,y),.039,.039,wood);
     if (!(i%2)) beam(group,rail(i,4.406),rail(i,4.06).multiply(new Vector3(.73,1,.73)),.061,.057,wood);
   }
@@ -286,7 +335,7 @@ export function createRidgeMill() {
         arm.add(binding);
       }
     }
-    arm.add(new Mesh(canvasSail(), linen));
+    arm.add(new Mesh(canvasSail(), linen.material));
     arm.rotation.z = (k * Math.PI) / 2;
     rotor.add(arm);
     rotor.updateMatrixWorld(true);
@@ -301,11 +350,18 @@ export function createRidgeMill() {
     rotor.add(hub);
   }
   const pin = new Mesh(new SphereGeometry(.152, 16, 10), brass);
+  for(let i=0;i<8;i++) {
+    const a = Math.PI*i/4;
+    const stud = new Mesh(new SphereGeometry(.023,8,6),brass);
+    stud.position.set(.217*Math.sin(a),.217*Math.cos(a),.149);
+    rotor.add(stud);
+  }
   pin.position.z = .132;
   rotor.add(pin);
   batchTimber(group);
   batchTimber(rotor);
   group.add(rotor);
+  group.userData.reflectInPond = 'moving';
   rotor.rotation.z = 0.49;
   rotor.name = 'Wind-driven sails';
   let angle = 0;
@@ -320,7 +376,7 @@ export function createRidgeMill() {
       else if (quiet) angle = .68;
       else angle += delta * gust * .84;
       rotor.rotation.z = .49 + angle;
-      linen.emissive.setRGB(.17*gust, .13*gust, .065*gust);
+      linen.update(angle,gust);
     },
     heal(ratio: number) {
       glass.emissiveIntensity = 0.13 + ratio * 0.62;

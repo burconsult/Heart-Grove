@@ -28,41 +28,26 @@ export type PocketGuideId = keyof typeof POCKET_PALETTES;
 export function isPocketGuide(id: string): id is PocketGuideId { return Object.hasOwn(POCKET_PALETTES, id); }
 
 function ferrinCurls(head: GroveFigureSculpt) {
-  const { hair, strand } = POCKET_PALETTES.ferrin;
+  const { hair } = POCKET_PALETTES.ferrin;
   // The swept cowlick arches above the skull. Give it a supporting mass,
   // so the sky cannot peek through the part on a low camera angle.
   head.oval([0,.373,-.018], [.151,.087,.138], hair);
-  // Each tapered curl changes direction as it comes over the crown and turns back off the brow.
-  for (let i = 0; i < 8; i++) {
-    const a = i * Math.PI / 4;
-    const points: Point[] = [
-      [0.052, 0.416, -0.028],
-      [Math.sin(a - 0.3) * 0.109, 0.418, Math.cos(a - 0.3) * 0.097],
-      [Math.sin(a) * 0.171, 0.339 + 0.020 * Math.cos(a), Math.cos(a) * 0.151],
-      [Math.sin(a + 0.17) * 0.173, 0.272 + 0.026 * Math.cos(a), Math.cos(a + 0.17) * 0.174],
-      [Math.sin(a + 0.37) * 0.152, 0.286 + 0.032 * Math.cos(a), Math.cos(a + 0.37) * 0.148],
-    ];
-    sculptHairLock(head, points, 0.048, i % 3 === 1 ? '#aa663b' : hair, strand);
-  }
+  // The loose waves flow around this core and into the nape in GuideCurls.
   sculptHairLock(head, [[-0.122, 0.346, 0.074], [-0.092, 0.410, 0.10], [0.008, 0.448, 0.063],
   [0.097, 0.426, 0.012], [0.111, 0.369, -0.035]], 0.044, '#ad693e', '#d6955b');
 
 }
 
 function emberBraids(head: GroveFigureSculpt) {
-  const { hair, strand } = POCKET_PALETTES.ember;
-  head.oval([-0.027, 0.27, -0.151], [0.12, 0.125, 0.108], hair);
-  for (let i = 0; i < 5; i++) {
-    const a = i / 5 * 2 * Math.PI;
-    head.oval([-0.03 + Math.sin(a) * 0.065, 0.278 + Math.cos(a) * 0.057, -0.19], [0.055, 0.08, 0.056], i % 2 ? hair : strand, [0, 0, -a]);
-  }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 7; i++) {
-      const t = i / 6, x = side * (0.056 + 0.096 * t);
-      const y = 0.36 - t * 0.192, z = 0.132 - t * 0.097;
-      head.oval([x, y, z], [0.037, 0.042, 0.028], i % 2 ? hair : strand, [0.35, side * 0.35, -side * 0.51]);
-    }
-    head.oval([side * 0.165, 0.125, 0.012], [0.01, 0.016, 0.009], '#dfb36f');
+  const { hair } = POCKET_PALETTES.ember;
+  head.oval([-.027,.27,-.151],[.118,.122,.101],hair);
+  // A brass sprig pins the coiled braid at the back.
+  for (const s of [-1,1]) head.oval([s*.165,.125,.012],[.01,.016,.009],'#dfb36f');
+  head.stroke([[.018,.169,-.212],[.021,.18,-.251],[.03,.202,-.27],
+    [.043,.239,-.268],[.06,.269,-.244],[.077,.275,-.207]],.004,'#e7b968');
+  for (const [x,y,z] of [[.029,.194,-.264],[.04,.219,-.271],[.052,.242,-.267]]) {
+    head.oval([x+.015,y+.002,z+.002],[.019,.008,.006],'#db813a',[.02,-.37,.4]);
+    head.oval([x-.009,y+.01,z-.004],[.008,.015,.006],'#f6c266',[0,-.22,.44]);
   }
   head.stroke([[-0.159, 0.252, 0.069], [-0.126, 0.333, 0.099], [-0.067, 0.386, 0.084],
   [0.002, 0.405, 0.068], [0.081, 0.377, 0.087], [0.14, 0.319, 0.084], [0.157, 0.255, 0.068]], 0.012, '#c66646');
@@ -73,18 +58,55 @@ function lumenHood(head: GroveFigureSculpt) {
   const rows: Point[][] = [];
   // Model the complete opening, crown and tapering nape around the actual face.
   for (const [w, h, cy, z] of [[0.178, 0.212, 0.181, 0.091], [0.205, 0.249, 0.19, 0.027],
-  [0.203, 0.25, 0.19, -0.105], [0.151, 0.186, 0.22, -0.19], [0.035, 0.066, 0.276, -0.254], [0.01, 0.014, 0.235, -0.286]]) {
+  [0.203, 0.25, 0.19, -0.105], [.178,.215,.2,-.16], [0.151, 0.186, 0.22, -0.19],
+  [0.035, 0.066, 0.276, -0.254], [0.01, 0.014, 0.235, -0.286]]) {
     const row: Point[] = [];
     for (let i = 0; i <= 40; i++) {
       const a = i / 40 * 2 * Math.PI, top = Math.cos(a);
-      row.push([Math.sin(a) * w * (1 - Math.max(top, 0) * 0.12), cy + h * top, z + top * 0.026]);
+      const fold = Math.cos(a*9+z*7) + .38*Math.cos(a*14-.42);
+      const gather = 1 + fold*(.016-.123*z);
+      row.push([Math.sin(a)*w*gather*(1-Math.max(top,0)*.12), cy + h*top*gather, z+top*.026]);
     }
     rows.push(row);
   }
   head.fabric(rows, '#4e455d');
-  // Bind the tip of the hood, closing the small opening at the back.
-  head.oval([0,.235,-.286],[.016,.02,.019], '#ac9271');
-  head.oval([0,.212,-.291],[.012,.018,.011], '#95b99e');
+  // Three curved, bound seams gather into a hanging seed at the nape.
+  for (const i of [11,20,29]) {
+    const a = Math.PI*i/20;
+    head.fabric(rows.map((row,j) => {
+      const [x,y,z] = row[i];
+      const stitch = (width: number): Point => [
+        x+.003*Math.sin(a)+width*Math.cos(a), y+.003*Math.cos(a)-width*Math.sin(a),
+        z-.004*j/rows.length,
+      ];
+      return [stitch(-.0025),stitch(.0025)];
+    }),'#90778a');
+    // Small pairs of embroidered seed leaves follow each fold of the
+    // cloth, with the stem disappearing into the brass cap at the back.
+    for (let j=1;j<=4;j++){
+      const [x,y,z] = rows[j][i], [dx,dy,dz] = rows[j+1][i];
+      const edge=Math.hypot(dx-x,dy-y,dz-z);
+      const size=Math.min(.014,edge*.2);
+      const leaf=(u:number,v:number,h:number):Point=>[
+        x+(dx-x)*u+size*v*Math.cos(a)+h*Math.sin(a),
+        y+(dy-y)*u-size*v*Math.sin(a)+h*Math.cos(a),
+        z+(dz-z)*u-.004*j/4-h*.61,
+      ];
+      for (const s of [-1,1]) {
+        const t=.46+s*.115, step=size/edge;
+        head.fabric([
+          [leaf(t,.04*s,.003),leaf(t,-.03*s,.003)],
+          [leaf(t-step*.17,.96*s,.004),leaf(t-step*.83,.58*s,.004)],
+          [leaf(t-step*1.02,1.4*s,.004),leaf(t-step*1.11,1.35*s,.004)],
+        ],s<0?'#bd9080':'#dbba89');
+      }
+    }
+  }
+  head.oval([0,.235,-.286],[.016,.02,.019], '#cca26f');
+  head.stroke([[0,.235,-.298],[0,.208,-.298],[0,.179,-.281]], .003, '#dfb67c');
+  head.shell([[.139,.002,.002],[.158,.014,.014],[.172,.015,.015],[.183,.008,.008]],
+    '#95bdb2',[0,0,-.28],.033,10);
+  head.shell([[.172,.016,.016],[.18,.013,.013],[.183,.005,.005]], '#e7c48c',[0,0,-.28],.035,10);
   // A mushroom-like rain brim shelters the hood and turns up at the temple.
   const brim: Point[][] = [];
   for (const [r, y] of [[0, 0.474], [0.126, 0.456], [0.217, 0.393], [0.288, 0.314], [0.294, 0.299], [0.208, 0.322], [0.156, 0.336]]) {
@@ -105,10 +127,11 @@ function lumenHood(head: GroveFigureSculpt) {
     return [Math.sin(angle)*radius, y + tilt + lift, Math.cos(angle)*radius*.91 - .021];
   };
   for (const [a, r, size] of [[.35,.245,.018], [.55,.261,.008], [.84,.182,.012], [1.11,.255,.014],
+    [.1,.21,.006],[.195,.167,.009],[.65,.213,.007],[1.37,.221,.006],[-.16,.224,.006],[-.97,.215,.009],
     [-.29,.195,.014],[-.45,.255,.007],[-.72,.232,.021],[-1.18,.258,.011],[-1.41,.169,.012],
     [2.27,.245,.017],[2.48,.259,.008],[2.92,.176,.014],[-2.65,.245,.019],[-2.26,.261,.009],[-1.97,.186,.012]]) {
     const patch: Point[][] = [];
-    for (const v of [-1, -0.5, 0, 0.5, 1]) {
+    for (const v of [-1, -.82, -.45, 0, .45, .82, 1]) {
       patch.push([-1, 0, 1].map(u => {
         const radius = r + v * size * 0.78, angle = a + u * Math.sqrt(Math.max(0, 1 - v * v)) * size / r;
         return crown(angle, radius, .002 + .003 * (1 - u*u) * (1 - v*v));
@@ -121,12 +144,19 @@ function lumenHood(head: GroveFigureSculpt) {
     const at = .275 + (i % 2 ? .004 : -.004);
     return [crown(a, at, .003), crown(a, at + .004, .003)];
   }), '#ae93ac');
-  head.stroke(brim[4], 0.005, '#dda979');
-  for (let i = 0; i < 22; i++) {
-    const a = i * Math.PI / 11;
-    head.stroke([[Math.sin(a) * 0.172, 0.338 + Math.sin(a) * 0.018, Math.cos(a) * 0.159 - 0.02],
-    [Math.sin(a) * 0.227, 0.319 + Math.sin(a) * 0.025, Math.cos(a) * 0.21 - 0.02],
-    [Math.sin(a) * 0.286, 0.301 + Math.sin(a) * 0.033 + Math.cos(a) * 0.019, Math.cos(a) * 0.261 - 0.021]], 0.0021, '#a98274');
+  head.fabric(brim[4].map(([x,y,z]) => [
+    [x,y+.006,z],[x*1.015,y,z*1.015],[x,y-.005,z],
+  ]),'#f6bc79');
+  // Mushroom gills meet the actual underside of the tilted brim. Their
+  // ridges grow deeper towards the centre and pick up the sky below.
+  for (let i = 0; i < 48; i+=2) {
+    const a = i * Math.PI / 24;
+    head.fabric(brim.slice(4).map((ring,j) => {
+      const [x,y,z] = ring[i];
+      const width = .004+j*.003;
+      return [[x+width*Math.cos(a),y-.001,z-width*Math.sin(a)],
+        [x,y-.003-.006*j,z],[x-width*Math.cos(a),y-.001,z+width*Math.sin(a)]];
+    }),i%4 ? '#a67e6a' : '#d8b395');
   }
   head.stroke(rows[0], 0.008, '#a49ab0');
   for (const side of [-1, 1]) {
@@ -140,9 +170,37 @@ function taviGoggles(head: GroveFigureSculpt) {
   [0.426, 0.118, 0.121], [0.442, 0.048, 0.052]], leather, [0, 0, -0.007], 0.018, 32);
   head.shell([[.302,.19,.185], [.338,.188,.184]], '#443735', [0,0,-.007], 0, 32);
   head.shell([[.332,.19,.186],[.338,.189,.185]], binding, [0,0,-.007], 0, 32);
+  // Waxed leather panels are joined by four raised seams. Use the same
+  // pitches as the helmet so the stitches hold on the steepest part.
+  for (let i=0; i<4; i++) {
+    const a = Math.PI*(.25+.5*i);
+    const seam: Point[][] = [];
+    for (const [y,w,d] of [[.337,.179,.17],[.385,.167,.155],[.426,.118,.121],[.442,.048,.052],[.443,.005,.005]]) {
+      const x = Math.sin(a)*w*1.023, z = Math.cos(a)*d*1.023-.007;
+      seam.push([-1,0,1].map(t => [
+        x+.003*t*Math.cos(a), y+.0025*(1-t*t), z-.003*t*Math.sin(a),
+      ]));
+    }
+    head.fabric(seam, '#b77e4d');
+  }
+  head.shell([[.441,.025,.025],[.45,.019,.019],[.453,.008,.008]], '#955f43',[0,0,-.007],0,10);
+  // Buckle and tongue on the adjustable rear goggle strap.
+  head.stroke([[-.023,.30,-.194],[-.032,.305,-.193],[-.03,.337,-.193],[-.02,.341,-.194],
+    [.024,.341,-.194],[.03,.334,-.193],[.03,.305,-.193],[.022,.30,-.194],[-.023,.30,-.194]],
+    .0044,'#c9884e');
+  head.oval([.018,.32,-.198],[.019,.0035,.004],'#ffc677');
   for (const side of [-1, 1]) {
-    head.oval([side * 0.158, 0.242, -0.014], [0.037, 0.077, 0.062], leather, [0.08, 0, side * 0.08]);
-    head.stroke([[side * 0.142, 0.189, 0.015], [side * 0.16, 0.218, 0.02], [side * 0.172, 0.274, 0.028]], 0.007, binding);
+    // Raise the pad and its binding together, clear of the ear rim.
+    const pad = .272;
+    head.oval([side*.158,pad,-.014], [.037,.066,.062], leather, [.08,0,side*.08]);
+    head.stroke([[side*.142,.217,.015],[side*.16,.244,.02],[side*.172,.298,.028]], .007, binding);
+    const ear = (x: number, r: number) => Array.from({length:17}, (_,i): Point => {
+      const a = Math.PI*i/8;
+      return [side*(x-.004*Math.cos(a)),pad+Math.cos(a)*r*1.14,-.014+Math.sin(a)*r];
+    });
+    head.fabric([ear(.183,.05),ear(.19,.046),ear(.191,.041)], '#ab7150');
+    head.fabric([ear(.196,.025),ear(.2,.021),ear(.2,.017)], '#d29352');
+    head.oval([side*.201,pad,-.014],[.005,.012,.011],'#775446');
     // Rolled brass lip and dark gasket around a curved sky-coloured lens.
     const lens = (x: number, y: number, z: number): Point =>
       [side * .067 + .96*x + side*.28*z, .313 + y - side*.06*x, .161 - side*.28*x + .96*z];

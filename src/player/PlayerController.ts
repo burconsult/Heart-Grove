@@ -1,18 +1,15 @@
-import { Box3, Group, MathUtils, type Object3D, Vector2, Vector3 } from 'three';
+import { Box3, Group, MathUtils, type Object3D, Vector3 } from 'three';
 import { buildPlayerAvatar } from './PlayerAvatar';
 import { festivalReel, type ReelPlayhead } from '../content/festivalReel';
 import type { Input } from '../core/Input';
-import type { ElevationSurface, Footing } from './ElevationSurface';
+import { groundLevel, sampleFloor, type ElevationSurface, type Footing } from './ElevationSurface';
 import { TraversalCollisionSystem } from './TraversalCollisionSystem';
-import type { CharacterGaze, GardenerGesture, PlayerCharacterVisual } from '../assets/CharacterVisual';
+import type { CharacterGaze, GardenerGesture, GardenerTravel, PlayerCharacterVisual } from '../assets/CharacterVisual';
 
 const FORWARD = new Vector3();
 const RIGHT = new Vector3();
 const MOVE = new Vector3();
 const DESIRED_OFFSET = new Vector3();
-const ELEVATION_LOCAL = new Vector2();
-const ELEVATION_ORIGIN = new Vector2(0, 0);
-const BASE_GROUND_Y = 1.1;
 const GROUND_SNAP_THRESHOLD = 0.42;
 
 export class PlayerController {
@@ -21,7 +18,9 @@ export class PlayerController {
   private verticalVelocity = 0;
   private moveSpeed = 0;
   travelSpeed = 0;
-  footing: Footing = 'earth';
+  private readonly floor = { level: groundLevel, footing: 'earth' as Footing };
+
+  get footing() { return this.floor.footing; }
   private grounded = true;
   private bloomLeapUnlocked = false;
   private usedBloomLeap = false;
@@ -37,6 +36,7 @@ export class PlayerController {
   private readonly subject = new Vector3();
   private readonly gaze: CharacterGaze = { yaw: 0, pitch: 0 };
   private reducedMotion = false;
+  private readonly travel: GardenerTravel = { x: 0, z: 0, yaw: 0, up: 0, clearance: 0, bloomLeap: false };
 
   constructor(
     spawnPoint: Vector3,
@@ -143,9 +143,11 @@ export class PlayerController {
     this.usedBloomLeap = false;
     this.moveSpeed = 0;
     this.travelSpeed = 0;
-    this.footing = 'earth';
+    this.floor.level = groundLevel;
+    this.floor.footing = 'earth';
     this.sprinting = false;
     this.attention = null;
+    this.travel.clearance = 0;
     this.danceReel = undefined;
     this.avatarVisual.playGesture(null);
   }
@@ -153,9 +155,9 @@ export class PlayerController {
   get figure() { return this.avatarVisual; }
 
   /** Keep listening to the speaker while movement and traversal inputs are paused. */
-  updateConversation(delta: number): void {
+  updateConversation(delta: number, voiceTime?: number): void {
     this.attentionUntil += delta;
-    this.advancePose(delta, 0, false);
+    this.advancePose(delta, 0, false, false, voiceTime);
   }
 
   update(delta: number, input: Input, cameraYaw: number, walkTo?: Vector3, strideLimit = .84): boolean {
@@ -209,7 +211,10 @@ export class PlayerController {
         this.collisionSystem.move(this.group.position, DESIRED_OFFSET),
       );
       this.moveSpeed = walkSpeed;
-      const facing = Math.atan2(MOVE.x, MOVE.z);
+      // Follow the direction actually travelled when gliding along a bank.
+      // A blocked player can still turn to face an interaction.
+      const dx = this.position.x - previousX, dz = this.position.z - previousZ;
+      const facing = dx * dx + dz * dz > .000001 ? Math.atan2(dx, dz) : Math.atan2(MOVE.x, MOVE.z);
       const turn = facing - this.group.rotation.y;
       this.group.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-14 * delta));
     } else {
@@ -218,10 +223,8 @@ export class PlayerController {
     }
 
     const wasGrounded = this.grounded;
-    const groundY = this.resolveGroundHeight(
-      this.group.position.x,
-      this.group.position.z,
-    );
+    sampleFloor(this.floor, this.position.x, this.position.z, this.elevationSurfaces);
+    const groundY = this.floor.level;
     this.grounded = wasGrounded && this.group.position.y <= groundY + GROUND_SNAP_THRESHOLD;
     if (this.grounded) {
       this.group.position.y = groundY;
@@ -267,18 +270,30 @@ export class PlayerController {
         this.attention = null;
       }
     }
-    this.advancePose(delta, strideSpeed, hasMoveInput);
+    this.travel.clearance = Math.max(0, this.position.y - groundY);
+    this.advancePose(delta, strideSpeed, hasMoveInput, bloomLeap);
     return bloomLeap;
   }
 
-  private advancePose(delta: number, strideSpeed: number, moving: boolean): void {
+  private advancePose(delta: number, strideSpeed: number, moving: boolean, bloomLeap = false, voiceTime?: number): void {
     this.elapsed += delta;
+    const gaze = this.followSubject(delta, moving);
+    const path = this.travel;
+    path.x = this.position.x;
+    path.z = this.position.z;
+    path.yaw = this.group.rotation.y;
+    path.up = this.verticalVelocity;
+    path.bloomLeap = bloomLeap;
+    path.voiceTime = voiceTime;
+    path.level = this.floor.level;
+    path.surfaces = this.elevationSurfaces;
     this.avatarVisual.updateMotion(
       this.elapsed,
       strideSpeed,
       this.grounded,
       moving && this.sprinting,
-      this.followSubject(delta, moving),
+      gaze,
+      path,
     );
   }
 
@@ -307,27 +322,5 @@ export class PlayerController {
     this.gaze.pitch = MathUtils.clamp(Math.atan2(this.position.y + 0.42 - this.subject.y - this.eyeHeight,
       Math.max(0.48, distance)), -0.39, 0.54);
     return this.gaze;
-  }
-
-  private resolveGroundHeight(x: number, z: number): number {
-    let groundY = BASE_GROUND_Y;
-    this.footing = 'earth';
-
-    for (const surface of this.elevationSurfaces) {
-      ELEVATION_LOCAL.set(x - surface.x, z - surface.z);
-      if (surface.rotation) {
-        ELEVATION_LOCAL.rotateAround(ELEVATION_ORIGIN, -surface.rotation);
-      }
-
-      if (
-        Math.abs(ELEVATION_LOCAL.x) <= surface.halfX &&
-        Math.abs(ELEVATION_LOCAL.y) <= surface.halfZ && surface.topY >= groundY
-      ) {
-        groundY = surface.topY;
-        this.footing = surface.footing ?? 'earth';
-      }
-    }
-
-    return groundY;
   }
 }

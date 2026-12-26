@@ -1,3 +1,4 @@
+import { leafLight } from './LeafLight';
 import { season } from './Season';
 import type { GardenRestoration } from './GardenRestoration';
 import { DoubleSide, MeshLambertMaterial } from 'three';
@@ -68,13 +69,12 @@ export function windMaterial(clock: { value: number }, restoration?: GardenResto
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
-        float petal = smoothstep(0.04, 0.18, max(vColor.r, vColor.b) - vColor.g);
-        float rim = pow(1.0-saturate(abs(dot(normal,normalize(vViewPosition)))), 2.0);
-        float glow = smoothstep(.1,.91,normal.y) * (.32+.68*rim);
-        outgoingLight += diffuseColor.rgb * glow * mix(vec3(.24,.19,.04),vec3(.52,.36,.27),petal);
-        outgoingLight += diffuseColor.rgb * rim * vec3(.48,.37,.21);
+        float petal = max(smoothstep(.04,.18,max(vColor.r,vColor.b)-vColor.g),
+                          smoothstep(.46,.84,min(vColor.r,vColor.b)));
+        float openTip = mix(.64 + .28*saturate(vColor.g), 1., petal);
+        ${leafLight(restoration ? 'openTip*(.38+.62*vOpened)' : 'openTip', 'petal')}
         ${restoration ? `outgoingLight += vFlare*(vec3(.25,.15,.025) + .57*diffuseColor.rgb)*(.37+petal);` : ''}
-        outgoingLight += diffuseColor.rgb * vec3(0.23, 0.24, 0.37) * petal;
+        outgoingLight += diffuseColor.rgb * vec3(.18,.19,.27) * petal;
         #include <opaque_fragment>
       `,
     );

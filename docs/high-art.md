@@ -1,60 +1,133 @@
-# High graphics · illuminated gardens
+# Light and materials in Heart Grove
 
-Select **High** in Settings to stream the additional art. Auto can still enable
-full scenery, shadows and postprocessing, but never opts a player into these
-downloads. Low and Economy keep their existing adaptive-quality counterparts.
-The title and dressing room do not start a High session.
+Choose **Settings → Graphics quality → High** in the game for the detailed surfaces and
+planar water reflections. Auto uses the full lighting path when the device can
+sustain it. Auto never starts the optional art download.
 
-## Plates and rendering
+## Where to look
 
-`public/high/` contains 16 original WebP plates (~8.68 MiB all regions). The
-generated plates are the runtime inputs. `python3 scripts/paint-high.py` is an
-optional offline repaint from the project root using NumPy, Pillow with WebP,
-and SciPy. No input images, network, build step or Python runtime on the site.
-Seeds and regional palettes are in the script; encoder versions can affect bytes.
+| Setting | Light and shadow | Surface detail |
+| --- | --- | --- |
+| High | Filtered sun shadows, screen-space contact shade, volumetric mist, bloom and ACES | Detailed relief, textile and hair fibres, painted horizons, gravel beds and planar reflections |
+| Auto at full detail | Same depth, shadow and atmosphere passes | Procedural materials, water caustics and the base sky |
+| Low | Bloom and ACES in an 8-bit buffer, light shafts and mist on simple geometry | Base materials and fewer plants |
+| Economy | Direct rendering with Three’s ACES curve and the inexpensive atmosphere | Base materials and fewer plants |
 
-- Each garden gets a 4096 × 1024 wrapped vista (cloud washes, escarpments,
-  conifers and regional silhouettes) and 1536² ground tile (glazed leaves,
-  petal shadows, grass fans and rosettes). Ground shading retains the existing
-  paths, healing fronts and seasonal palette. Portrait shaders keep the original
-  animation, expression masks, costume graphics, dyes and rewards.
-- Shared: 1536² shale relief, 1024² canopy, silk and twill. Only water scenes
-  add 1536² river gravel and 1024² ripple relief. The slope maps use raw RG
-  slopes and B for height or dye; they are not sRGB normal maps. Sky and
-  reflection use the same azimuth. The Sunken pools also project a 448 × 280
-  mirrored view of static willow and aqueduct proxies. It is not a reflection
-  of every actor. The brooks and springs use the vista and canopy, not a second
-  scene render. Refraction traces a shallow painted bed, not a scene depth buffer.
-- `HighArt.ts` owns one active plate set. It starts after gameplay rendering
-  begins, not in title shader preparation. A gate retains common textures,
-  drops region-only textures even for a sleeping Grove and cancels late decodes.
-  Materials keep their original callbacks and switch variants only when all
-  their inputs are ready. A missing or corrupt plate leaves dependent surfaces
-  in their base finish. Switch away and back to retry. The time source is the
-  existing garden clock, which stops under reduced motion.
-- `HighBanks.ts` draws a single supplemental instanced layer at existing grass
-  roots and stamps a 1024² contact mask. `HighFinishes.ts` shades these scenes;
-  the postprocessing and shadow tiers remain independent of optional downloads.
+Auto can move down through Low and Economy. Shadows and postprocessing respond
+to the active tier immediately. High and full Auto request half-float colour
+where available and fall back to RGBA8. The driver determines supported sample
+counts. High caps the pixel ratio at 2, full Auto at 1.5, Low at 1 and Economy
+at 0.72. Reduced motion freezes the garden clock, skips the moth’s opening
+flight and softens bloom.
 
-## Cost and review
+## Twelve techniques in the scene
 
-Cold Grove High-only requests: ~2.87 MiB, including the lazy module. First
-additional regional WebP payload from the Grove: Cinder 1.16 MiB, Sunken 2.26,
-Mosslight 2.18, Ridge 2.27. Water plates are shared. Re-entry can reuse browser
-cache according to HTTP policy. Texture memory is a separate cost: at RGBA8
-with full mip chains the six Grove plates plus the contact mask cost about
-67 MiB, water scenes about 84 MiB plus the mirror and depth buffer. Driver
-allocation and CPU-side decoded bitmap storage are extra. High is manual;
-choose Auto for software rendering or constrained devices.
+### The path at dawn
 
-For review use the [startup and deployment gates](release-readiness.md), then:
+- **Procedural noise** shapes damp air, weathering and fine surface variation.
+  `GardenAir.ts` generates a seeded, seamless 32³ field. Its 32 KiB of density
+  data stay fixed in the valley as the camera moves through the mist.
+- **Soft directional shadows** follow the visible sun and give way to the
+  festival moon. `GardenSun.ts` fits a fixed 2048² projection to each landscape.
+  The radius and normal bias are tuned for the [Three.js PCF shadow filter](https://threejs.org/docs/pages/LightShadow.html).
+  Only the active garden keeps a shadow map.
+- **Volumetric fog** integrates 22 samples per ray up to the visible surface
+  or 32 metres. Each sample tests the sun shadow and the local density.
+  The lantern contributes warm light nearby. Fog lifts around repaired sites.
+  The pass runs at half width and height, capped at 350,000 pixels. Four
+  depth-weighted taps keep mist behind the foreground. This is single scattering
+  with distance attenuation. It omits light scattered between multiple points
+  in the mist. See [Volume scattering processes](https://www.pbr-book.org/4ed/Volume_Scattering/Volume_Scattering_Processes).
+- **Ambient occlusion** uses twelve depth samples at two scales in
+  `ValleyExposure.ts`. Short contacts shape folds and hems. Wider contacts
+  seat feet and roots. Geometry outside the screen cannot contribute to this
+  estimate. Persistent ground masks add shade under actual plants and stones.
+  A keeper’s conversation close-up uses the same off-centre projection as the
+  scene camera.
 
-1. Start with Auto; confirm no High chunk or plates on title, entry or Low.
-   Select High on the trail. Inspect the cloak in backlight and Juniper's eyes,
-   the canopy gaps, and paths in shade. Reload High from a cold context.
-2. Cross each gate. Inspect the lilies next to the aqueduct from a low angle,
-   the ridge brook, springs, far skyline and silhouettes before/after healing.
-   Check shader errors, frame times and texture counts; return to the Grove.
-3. Switch to Economy during a download and back again. Check missing-plate
-   fallback, context restoration, resizing and still foliage/ripples under
-   reduced motion. Record target hardware and pixel ratio for GPU comparisons.
+### Faces, leaves and stone
+
+- **Normal mapping** turns packed slopes into local surface normals. High uses
+  the RG channels of shale, twill, silk and ripple plates. Triplanar stone
+  projections preserve detail on vertical edges. The moth’s wings and the
+  heart carved into the tree have their own relief. Fine ridges fade with
+  distance to control shimmer.
+- **Roughness mapping** changes the width of highlights across fabric,
+  hair, worn stone and paths. The blue channel supplies height or dye
+  variation for the roughness calculation. The packed data stay in linear
+  space. See [Three.js standard material](https://threejs.org/docs/pages/MeshStandardMaterial.html)
+  and [colour management](https://threejs.org/manual/pages/color-management.html).
+- **Subsurface scattering** uses a local approximation. `ActorLight.ts` wraps
+  the diffuse response into shadow and transmits warmer light through thin
+  ears and noses. `LeafLight.ts` uses pigment and thickness to pass sunlight
+  through leaves and petals. Both reuse the shadowed key light. These
+  effects approximate soft tissue without a second render of the characters.
+- **Fresnel rim light** strengthens reflection at grazing angles. Look along
+  the hair, the gardener’s cloak, the waxy edges of a lily pad and the
+  lantern glass. The highlights depend on the eye and light directions.
+
+### The three waterways
+
+- **Planar reflection** on High uses one target per active water garden, up
+  to 640 × 360. `WaterMirror.ts` projects only visible banks, selected trees,
+  structures, the gardener and moving features such as sails and mushroom
+  beds. It skips dry views and reuses a static reflection. These simplified
+  draws omit most animals, particles and transparent scenery. The falling
+  water has its own projection. Both Alder basins share a plane with a height
+  correction. Refraction samples a shallow bed.
+- **Water caustics** trace the changing concentration of sunlight from wave
+  curvature. `WaterOptics.ts` shares the sun and wave phases between the
+  gravel and koi. Highlights bend with the swimming fish. A shared mask
+  shades them as they pass under leaves. The fish and the last lily beds
+  arrive with the final repair.
+
+### The lantern and the waltz
+
+- **Emissive bloom** builds a blurred pyramid from bright linear light.
+  The HDR prefilter also weighs peak colour so small warm flames survive,
+  limits extreme values and rejects invalid pixels. Bright specular highlights
+  can bloom too. The effect is selected by radiance, without an extra pass for
+  light-emitting objects. It is composited after occlusion and fog.
+- **ACES filmic tone mapping** runs once at the end of the light calculation.
+  `ValleyExposure.ts` uses the [Three.js ACES implementation](https://github.com/mrdoob/three.js/blob/r187/src/renderers/shaders/ShaderChunk/tonemapping_pars_fragment.glsl.js)
+  and gently restores the hue of bright pigments. Economy lets the renderer
+  apply ACES directly. Keep the render pass writing to the input buffer and
+  the combined effect writing to screen so both read the correct depth.
+
+## Downloads and lifetime
+
+The 16 original WebP plates in `public/high/` total 8.68 MiB. Each region has
+a 4096 × 1024 panorama and a 1536² ground tile. Shared plates are shale
+(1536²), silk and twill (1024²). Only water gardens request gravel (1536²),
+leaves and ripple relief (1024²). The first Grove uses five plates plus the lazy
+module, about 2.84 MiB. The first extra artwork after the Grove is 1.16 MiB
+for Cinder, 2.30 MiB for Sunken, 2.22 MiB for Mosslight or 2.31 MiB for Ridge.
+With RGBA8 and full mip chains, the active plates and ground contact mask take
+about 61 MiB in the Grove or 84 MiB in a water garden. These estimates exclude
+decoded bitmaps, framebuffer attachments, shadows, bloom and driver overhead.
+
+`HighArt.ts` starts when gameplay renders, retains shared textures while
+crossing a gate and cancels late decodes. Unavailable plates leave the base
+finish intact. Switch away from High and back to retry. For optional offline
+repainting run `python3 scripts/paint-high.py` with NumPy, Pillow with WebP,
+and SciPy. The runtime uses the generated files directly.
+
+`VisiblePlants.ts` compacts the live instance buffer. Use `planting(mesh)`
+to read original transforms for contacts and reflections. The mushroom glow
+and contact mask follow the active planting density. On a graphics reset,
+`Renderer.ts` releases the old targets and instance bindings before restoring
+the lighting on the same canvas, with the current camera, settings and progress.
+
+## Review route
+
+1. Start in Auto. Check the sky, shadow edges, lantern and guide during the
+   opening. Select High, then inspect the gardener’s cape and Juniper’s face.
+2. Cross each gate and make three repairs. Watch the waterline, the windmill,
+   the fog and the colour returning to each keeper. Revisit the reflected
+   banks both while walking and while standing still.
+3. Return for the dance. Check that the tree retains its colour and that
+   nearby lights leave faces legible. Try reduced motion and Economy, then
+   switch back to High.
+4. Run the [production checks](release-readiness.md). The startup tests check
+   lazy downloads and a corrupt plate. The graphics reset test restores WebGL
+   and then releases and rebuilds the lighting by switching quality.

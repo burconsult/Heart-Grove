@@ -1,3 +1,4 @@
+import { waygateInlay } from './WaygateInlay';
 import { gateRoses } from './ClimbingRose';
 import {
   BufferGeometry, Color, ExtrudeGeometry, Float32BufferAttribute, Mesh,
@@ -19,6 +20,7 @@ function archPoint(angle: number, radius: number): Point {
 export function createGroveWaygate(accent: string, height: number): Mesh {
   const random = gardenRandom(parseInt(accent.slice(1), 16));
   const parts: BufferGeometry[] = [];
+  const inlay = waygateInlay(accent);
   const sandstones = ['#bbb09c', '#c6b7a0', '#a6998b', '#bcac99', '#b7a791'];
   const shade = new Color();
   const tint = new Color();
@@ -54,6 +56,7 @@ export function createGroveWaygate(accent: string, height: number): Mesh {
       const bottom = cuts[i - 1] + (foot ? 0 : 0.034);
       const top = cuts[i] - 0.025;
       const depth = (foot ? 0.89 : 0.65) + random() * 0.06;
+      if (!foot) inlay.pier(side,bottom,Math.min(top,1.54),depth);
       block([[inner, bottom], [outer, bottom], [outer - side * 0.035, top - 0.058],
         [outer - side * 0.085, top], [inner, top]], depth, -depth / 2, 0.022, stoneColor());
     }
@@ -78,20 +81,15 @@ export function createGroveWaygate(accent: string, height: number): Mesh {
     block([archPoint(left, inner), archPoint(mid, inner), archPoint(right, inner),
       archPoint(right, outerRadii[i + 1]), archPoint(mid, radius), archPoint(left, outerRadii[i])],
       depth, -depth / 2, 0.022, key ? '#d1c0a4' : stoneColor());
-    if (key) {
-      const cy = spring + (inner + radius) * 0.5;
-      const leaf: Point[] = [[0, cy - 0.116], [-0.072, cy - 0.018], [-0.053, cy + 0.06],
-        [0.058, cy + 0.14], [0.071, cy + 0.043], [0.05, cy - 0.047]];
-      const enamel = new Color(accent).lerp(new Color('#809277'), 0.55).getStyle();
-      for (const face of [-1, 1]) block(leaf, 0.007, face * (depth / 2 + 0.025), 0.004, enamel);
-    }
+    inlay.wedge(left,right,spring,depth,key ? spring + (inner+radius)*.5 : undefined);
   }
 
   const geometry = mergeGeometries(parts)!;
   for (const part of parts) part.dispose();
   const mesh = new Mesh(geometry, dressedLimestone());
   mesh.name = 'Carved limestone waygate';
-  mesh.add(gateRoses(accent));
+  mesh.material.userData.finish = 'stone';
+  mesh.add(gateRoses(accent),inlay.finish());
   return mesh;
 }
 

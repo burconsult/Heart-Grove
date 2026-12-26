@@ -72,6 +72,7 @@ export function createMooncapShrine() {
       `);
     };
     const caps = new Mesh(lilac ? lilacCaps : jadeCaps, material);
+    caps.userData.reflectInPond = 'moving';
     caps.name = lilac ? 'Lilac lantern cap' : 'Jade lantern cap';
     caps.position.set(x, 0, z);
     caps.morphTargetInfluences![0] = .24;

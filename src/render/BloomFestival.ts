@@ -13,6 +13,7 @@ import {
   PointsMaterial,
   Vector3,
 } from 'three';
+import { skyLanterns } from './SkyLanterns';
 import { gardenGeometry } from './BotanicalGeometry';
 import { GardenPieces } from './GardenPieces';
 import { CylinderGeometry, LatheGeometry, TorusGeometry, Vector2 } from 'three';
@@ -166,13 +167,13 @@ function makeTeaTable() {
 }
 
 /** Handmade paper lanterns alternate with split-tail pennants in the four gardens' colors. */
-export function createBloomFestival(clock: { value: number }) {
+export function createBloomFestival(clock: { value: number }, dusk: {value:number}) {
   const stand = gardenGeometry(),
     fabric = gardenGeometry(),
     paper = gardenGeometry();
   const group = new Group();
   group.name = 'Four gardens lantern festival';
-  const lanternCenters: number[] = [], lanternColours: number[] = [];
+  const lanternCenters: number[] = [], lanternColours: number[] = [], ribs: number[] = [];
   const straight = (a: Vector3, b: Vector3, ra: number, rb: number, tint: string, sides = 6) => {
     const axis = b.clone().sub(a).normalize();
     const across = axis
@@ -252,6 +253,7 @@ export function createBloomFestival(clock: { value: number }) {
     const rings = shape.map(([dy, r], k) =>
       Array.from({ length: 12 }, (_, i) => {
         const q = at(tilt + (i * Math.PI) / 6, dy, r * radius);
+        ribs.push(Math.cos(i*Math.PI/6), Math.sin(i*Math.PI/6), dy/.18, ordinal);
         return paper.vertex(q.x, q.y, q.z, colors[k === 2 || k === 3 ? 2 : k === 1 || k === 4 ? 1 : 0]);
       }),
     );
@@ -307,9 +309,9 @@ export function createBloomFestival(clock: { value: number }) {
       if (i % 4 === 2) {
         lantern(anchor, tone, i + line);
         if (i === 6 && (line === 0 || line === 2)) {
-          const pool = new PointLight('#ffd394', 15, 9, 2);
+          const pool = new PointLight('#ffd097', 17.5, 10.5, 2);
           pool.name = 'Light from the festival lanterns';
-          pool.position.copy(anchor).y -= 0.39;
+          pool.position.copy(anchor).y -= .22;
           group.add(pool);
         }
       }
@@ -357,23 +359,52 @@ export function createBloomFestival(clock: { value: number }) {
   };
   const flags = new Mesh(clothGeo, cloth);
   flags.name = 'Silk pennants of the four gardens';
-  const lanterns = new Mesh(paper.finish(), new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
+  const shells = paper.finish();
+  shells.setAttribute('ribs',new Float32BufferAttribute(ribs,4));
+  const lanterns = new Mesh(shells, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
+  // A translucent paper shade lit from within. Fold the angular coordinate
+  // into the six wired panels so the cut-paper blossoms sit between ribs.
+  lanterns.material.onBeforeCompile = shader => {
+    shader.uniforms.wick = clock;
+    shader.vertexShader = 'attribute vec4 ribs; varying vec4 paper;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n paper = ribs;');
+    shader.fragmentShader = 'uniform float wick; varying vec4 paper;\n' + shader.fragmentShader.replace(
+      '#include <opaque_fragment>', `
+        float face = atan(paper.y,paper.x)*.95492966;
+        vec2 p = vec2((fract(face)-.5)*2.,paper.z*1.93);
+        float radius = length(p);
+        float petal = cos(5.*atan(p.x,p.y));
+        float ink = 1.-smoothstep(.035,.13,abs(radius-.37-.105*petal));
+        float band = 1.-smoothstep(.013,.085,abs(abs(paper.z)-.716));
+        float pleat = .5+.5*cos(paper.z*41.);
+        float flame = 1. + .04*sin(wick*3.7+paper.w) + .032*sin(wick*2.1);
+        float hot = exp(-3.2*paper.z*paper.z);
+        vec3 shade = outgoingLight*vec3(1.3,.69,.35)*(.92+.08*pleat);
+        shade += vec3(1.96,1.31,.43)*hot*(1.-.28*p.x*p.x);
+        // The gold outline and paper grain dissolve at distance.
+        float sharp = 1.-smoothstep(.1,.36,fwidth(paper.z));
+        outgoingLight = shade*flame*(1.-.48*sharp*max(ink,band));
+        outgoingLight += vec3(.73,.68,.31)*(1.-smoothstep(.04,.21,radius))*sharp;
+        #include <opaque_fragment>
+      `);
+  };
   lanterns.name = 'Painted paper lanterns';
   const glowGeometry = new BufferGeometry();
   glowGeometry.setAttribute('position', new Float32BufferAttribute(lanternCenters, 3));
   glowGeometry.setAttribute('color', new Float32BufferAttribute(lanternColours, 3));
   const air = new PointsMaterial({
-    size: 1.7, opacity: 0.64, vertexColors: true, blending: AdditiveBlending, transparent: true, depthWrite: false,
+    size: 2.5, opacity: 0.77, vertexColors: true, blending: AdditiveBlending, transparent: true, depthWrite: false,
   });
   air.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_particle_fragment>', `
       #include <map_particle_fragment>
       float radial = length(gl_PointCoord - vec2(.5)) * 2.;
-      diffuseColor.a *= pow(max(0., 1.-radial), 3.);
+      float distanceFade = smoothstep(1.,3.7,1./gl_FragCoord.w);
+      diffuseColor.a *= distanceFade * (.6*exp(-14.*radial*radial) + .17*pow(max(0.,1.-radial),1.7));
     `);
   };
   const halos = new Points(glowGeometry, air);
   halos.name = 'Paper lantern halos';
-  group.add(timber, flags, lanterns, halos, makeTeaTable());
+  group.add(timber, flags, lanterns, halos, makeTeaTable(), skyLanterns(clock,dusk));
   return group;
 }

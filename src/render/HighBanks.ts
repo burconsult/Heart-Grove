@@ -1,8 +1,8 @@
 import {
-  CanvasTexture, Color, DoubleSide, Frustum, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial,
-  Scene, WebGLRenderTarget, type PerspectiveCamera, type WebGLRenderer,
+  CanvasTexture, DoubleSide, InstancedMesh, Matrix4, MeshLambertMaterial, type Scene,
 } from 'three';
 import { gardenGeometry } from './BotanicalGeometry';
+import { planting } from './VisiblePlants';
 import type { GameSceneId } from './regions/types';
 
 // A single instanced layer of folded, gold-veined leaves at a subset of
@@ -45,13 +45,14 @@ export function unfurl(scene: Scene, grass: InstancedMesh, id: GameSceneId) {
       transformed *= 1.-smoothstep(9.,16.,dist);
     `);
   };
-  const leaves = new InstancedMesh(g.finish(),material,Math.ceil(grass.count/6));
+  const roots = planting(grass);
+  const leaves = new InstancedMesh(g.finish(),material,Math.ceil(roots.count/6));
   leaves.name = 'Illuminated understory';
   leaves.receiveShadow = true;
   const pose = new Matrix4();
   grass.updateWorldMatrix(true,false);
   for (let i=0; i<leaves.count; i++) {
-    grass.getMatrixAt(i*6,pose);
+    roots.getMatrixAt(i*6,pose);
     leaves.setMatrixAt(i,pose.premultiply(grass.matrixWorld));
   }
   scene.add(leaves);
@@ -86,8 +87,9 @@ export function rootContacts(scene: Scene) {
     if (!radius) return;
     mesh.updateWorldMatrix(true, false);
     ctx.globalAlpha = radius > .3 ? .84 : .46;
-    for (let i=0; i<mesh.count; i++) {
-      mesh.getMatrixAt(i, at);
+    const roots = planting(mesh);
+    for (let i=0; i<roots.count; i++) {
+      roots.getMatrixAt(i, at);
       at.premultiply(mesh.matrixWorld);
       const m = at.elements;
       const r = Math.min(15, Math.max(2,radius*16*Math.hypot(m[0],m[1],m[2])));
@@ -98,61 +100,4 @@ export function rootContacts(scene: Scene) {
   const texture = new CanvasTexture(sheet);
   texture.flipY = false;
   return texture;
-}
-
-/** Reflect just the static bank landmarks across the surveyed pool plane.
- * Unlit proxies borrow their geometry and cutouts. No scene recursion, post,
- * shadow pass or frame readback. Reuse the reflection while the camera rests. */
-export class PondMirror {
-  private readonly banks = new Scene();
-  private readonly target = new WebGLRenderTarget(448, 280);
-  private readonly last = new Matrix4();
-  private readonly clip = new Matrix4();
-  private readonly view = new Frustum();
-  private readonly clear = new Color();
-  private readonly finishes = new Set<MeshBasicMaterial>();
-  readonly texture = this.target.texture;
-
-  constructor(scene: Scene, private readonly water: Mesh) {
-    water.updateWorldMatrix(true,false);
-    const plane = water.geometry.getAttribute('position').getY(0) + water.matrixWorld.elements[13];
-    const mirror = new Matrix4().makeScale(1,-1,1).setPosition(0,plane*2,0);
-    scene.traverse(mesh => {
-      if (!(mesh instanceof Mesh) || !mesh.userData.reflectInPond) return;
-      mesh.updateWorldMatrix(true,false);
-      const pigment = new MeshBasicMaterial({
-        vertexColors: true, map: mesh.material.map, alphaTest: mesh.material.alphaTest,
-        side: DoubleSide, color: '#bed6cf',
-      });
-      this.finishes.add(pigment);
-      const proxy = new Mesh(mesh.geometry, pigment);
-      proxy.matrixAutoUpdate = false;
-      proxy.matrix.multiplyMatrices(mirror,mesh.matrixWorld);
-      this.banks.add(proxy);
-    });
-  }
-
-  render(renderer: WebGLRenderer, camera: PerspectiveCamera) {
-    camera.updateWorldMatrix(true,false);
-    this.clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-    if (this.clip.equals(this.last) || !this.view.setFromProjectionMatrix(this.clip).intersectsObject(this.water)) return;
-    const previous = renderer.getRenderTarget();
-    const alpha = renderer.getClearAlpha();
-    renderer.getClearColor(this.clear);
-    try {
-      renderer.setRenderTarget(this.target);
-      renderer.setClearColor(0,0);
-      renderer.clear();
-      renderer.render(this.banks,camera);
-      this.last.copy(this.clip);
-    } finally {
-      renderer.setRenderTarget(previous);
-      renderer.setClearColor(this.clear,alpha);
-    }
-  }
-
-  dispose() {
-    for (const pigment of this.finishes) pigment.dispose();
-    this.target.dispose();
-  }
 }

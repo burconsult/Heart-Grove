@@ -1,6 +1,7 @@
 import { DoubleSide, InstancedMesh, MathUtils, MeshBasicMaterial, Object3D, Vector3, type Scene } from 'three';
 import { TraversalCollisionSystem, type TraversalCollider } from '../player/TraversalCollisionSystem';
 import type { NPC } from '../entities/NPC';
+import { strideRadiansPerMetre } from '../assets/GuideSteps';
 import { swallow } from './Awakening';
 import { softenNearFlight } from './Butterflies';
 
@@ -22,7 +23,7 @@ export function keeperRounds(npc:NPC, colliders:TraversalCollider[]) {
   const step=inspectionWalk(home,colliders,face);
   const solid={kind:'circle' as const,x:at.x,z:at.z,radius:.25};
   colliders.push(solid);
-  let age=0, armed=true, wave=0, cooldown=0, stride=0;
+  let age=0, armed=true, wave=0, cooldown=0, stride=0, settle=0;
   return (delta:number, reduced:boolean, player?:Vector3)=>{
     if(!player) return;
     const distance=Math.hypot(at.x-player.x,at.z-player.z);
@@ -34,14 +35,17 @@ export function keeperRounds(npc:NPC, colliders:TraversalCollider[]) {
     cooldown-=delta;
     wave=busy?0:Math.max(0,wave-delta);
     let gait=0;
-    if(!busy && distance>4.1 && step.lengthSq()>0) {
+    // Finish planting both feet before starting off again. Crossing the
+    // edge of the greeting circle must not restart a stride every frame.
+    settle=busy || distance<=4.1 || wave>0 ? .62 : Math.max(0,settle-delta);
+    if(!settle && step.lengthSq()>0) {
       age=(age+delta)%21;
       const t=MathUtils.smoothstep(age,4,9)-MathUtils.smoothstep(age,13,18);
       const beforeX=at.x,beforeZ=at.z;
       at.copy(home).addScaledVector(step,t);
       solid.x=at.x;solid.z=at.z;
       const travel=Math.hypot(at.x-beforeX,at.z-beforeZ);
-      stride+=travel*10.7;
+      stride+=travel*strideRadiansPerMetre;
       gait=Math.min(1,travel/Math.max(.00001,delta*.52));
       npc.object.userData.baseRotationY=age>3.3 && age<17.99 ? Math.atan2(step.x,step.z)+(age>12.3?Math.PI:0) : face;
     }

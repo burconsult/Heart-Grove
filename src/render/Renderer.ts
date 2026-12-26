@@ -1,5 +1,6 @@
 import {
   ACESFilmicToneMapping,
+  InstancedMesh,
   Mesh,
   PCFShadowMap,
   PerspectiveCamera,
@@ -7,6 +8,7 @@ import {
   SRGBColorSpace,
   WebGLRenderer,
 } from 'three';
+import { releaseSunMap } from './Lighting';
 import { AutoGraphicsQuality } from './AutoGraphicsQuality';
 import { setLandscapeDetail, updatePlantVisibility } from './ValleyLandscape';
 import { PostProcessingPipeline } from './PostProcessingPipeline';
@@ -14,11 +16,22 @@ import { PortalVistaRig } from './PortalVistaRig';
 import type { SettingsStore } from '../core/SettingsStore';
 import type { SettingsData } from '../world/types';
 
+function createDevice(canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
+  const renderer = new WebGLRenderer({ canvas, context });
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.type = PCFShadowMap;
+  return renderer;
+}
+
 export class Renderer {
-  readonly renderer: WebGLRenderer;
+  private device: WebGLRenderer;
   readonly camera: PerspectiveCamera;
-  private readonly maxSamples: number;
-  private readonly post: PostProcessingPipeline;
+  private maxSamples: number;
+  private post: PostProcessingPipeline;
+  private healingProgress = 0;
+  private grove?: WeakRef<Scene>;
   private portalVista: PortalVistaRig | null = null;
   private contextLost = false;
   private art?: import('./HighArt').HighArt;
@@ -51,18 +64,12 @@ export class Renderer {
     );
     this.settings = settingsStore.load();
     this.maxSamples = Math.min(4, context.getParameter(context.MAX_SAMPLES));
-    this.renderer = new WebGLRenderer({ canvas, context });
-    this.renderer.outputColorSpace = SRGBColorSpace;
-    this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.shadowMap.enabled = false;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.type = PCFShadowMap;
+    this.device = createDevice(canvas,context);
 
     this.camera = new PerspectiveCamera(62, 1, 0.1, 160);
     this.post = new PostProcessingPipeline(
       this.renderer,
       this.camera,
-      0,
     );
     this.unsubscribeSettings = settingsStore.subscribe((settings) => {
       this.applySettings(settings);
@@ -77,6 +84,8 @@ export class Renderer {
     document.addEventListener('visibilitychange', this.resetFrameSample);
   }
 
+  get renderer() { return this.device; }
+
   get canvas(): HTMLCanvasElement {
     return this.renderer.domElement;
   }
@@ -84,7 +93,10 @@ export class Renderer {
   get keepGrove(): boolean { return this.autoQuality.keepGrove; }
 
   attachScene(scene: Scene): void {
+    if (this.currentScene !== scene) releaseSunMap(this.currentScene);
     this.currentScene = scene;
+    if (scene.userData.gardenId === 'hub') this.grove = new WeakRef(scene);
+    if (this.contextLost) return;
     if (this.settings.quality === 'high') this.art?.attach(scene);
     this.resetFrameSample();
     setLandscapeDetail(scene, this.lowDetail, this.reducedMotion);
@@ -92,7 +104,8 @@ export class Renderer {
   }
 
   setHealingProgress(progress: number): void {
-    this.post.setHealingProgress(progress);
+    this.healingProgress = progress;
+    if (!this.contextLost) this.post.setHealingProgress(progress);
   }
 
   setPortalSurfaces(surfaces: Mesh[]): void {
@@ -148,6 +161,7 @@ export class Renderer {
 
   dispose(): void {
     this.unsubscribeSettings();
+    releaseSunMap(this.currentScene);
     this.currentScene = null;
     this.art?.dispose();
     window.removeEventListener('resize', this.resize);
@@ -155,17 +169,33 @@ export class Renderer {
     this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.portalVista?.dispose();
-    this.post.dispose();
-    this.renderer.dispose();
+    if (!this.contextLost) {
+      this.post.dispose();
+      this.renderer.dispose();
+    }
     this.contextLostOverlay?.remove();
   }
 
   private readonly onContextLost = (event: Event): void => {
     event.preventDefault();
+    if (this.contextLost) return;
     this.contextLost = true;
+    releaseSunMap(this.currentScene);
     this.art?.dispose();
     this.art = undefined;
     this.artTicket = undefined;
+    // Release the old device *while lost*. Leaving its framebuffers or
+    // mesh listeners alive until the next gate makes WebGL try to delete
+    // handles owned by the previous context in the restored one.
+    this.post.dispose();
+    for (const scene of new Set([this.currentScene, this.grove?.deref()])) {
+      scene?.traverse(node => {
+        // Notify Three of detached instance buffers without discarding
+        // live CPU morph weights (InstancedMesh.dispose clears those).
+        if (node instanceof InstancedMesh) node.dispatchEvent({ type:'dispose' });
+      });
+    }
+    this.renderer.dispose();
     const overlay = document.createElement('div');
     overlay.style.cssText =
       'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.85);color:#fff;font:1.1rem/1.6 sans-serif;text-align:center;padding:2rem;';
@@ -176,14 +206,25 @@ export class Renderer {
   };
 
   private readonly onContextRestored = (): void => {
+    if (!this.contextLost) return;
+    const canvas = this.canvas, gl = canvas.getContext('webgl2');
+    if (!gl || gl.isContextLost()) return;
+    // Retain the actual canvas, camera, input bindings and live garden.
+    // The restored driver may expose a different set of sample counts.
+    this.maxSamples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+    this.device = createDevice(canvas,gl);
+    this.post = new PostProcessingPipeline(this.device,this.camera);
     this.contextLost = false;
+    this.applySettings(this.settings);
+    this.post.setHealingProgress(this.healingProgress);
+    if (this.currentScene) this.post.attachScene(this.currentScene);
     this.resetFrameSample();
     this.contextLostOverlay?.remove();
     this.contextLostOverlay = null;
-    this.resize();
   };
 
   private readonly resize = (): void => {
+    if (this.contextLost) return;
     const width = window.innerWidth;
     const height = window.innerHeight;
     this.camera.aspect = width / Math.max(height, 1);
@@ -203,6 +244,7 @@ export class Renderer {
   private applySettings(settings: SettingsData): void {
     if (settings.quality !== this.settings.quality) this.resetFrameSample();
     this.settings = settings;
+    if (this.contextLost) return;
     if (settings.quality !== 'high') {
       this.art?.dispose();
       this.art = undefined;
@@ -221,7 +263,8 @@ export class Renderer {
     if (this.directRendering) this.renderer.setRenderTarget(null);
     this.reducedMotion = settings.reducedMotion;
     if (this.currentScene) setLandscapeDetail(this.currentScene, this.lowDetail, this.reducedMotion);
-    this.post.setSamples(this.lowDetail ? 0 : this.maxSamples);
+    this.post.setDetail(!this.lowDetail, this.maxSamples);
+    if (!enableRealtimeShadows) releaseSunMap(this.currentScene);
     this.renderer.shadowMap.enabled = enableRealtimeShadows;
     this.renderer.shadowMap.autoUpdate = enableRealtimeShadows;
     this.renderer.shadowMap.needsUpdate = enableRealtimeShadows;

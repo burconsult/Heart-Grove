@@ -1,6 +1,6 @@
-import { AdditiveBlending, CatmullRomCurve3, DoubleSide, InstancedMesh, MathUtils, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, ShaderMaterial, Vector3, type PerspectiveCamera, type Scene } from 'three';
+import { MathUtils, Vector3, type PerspectiveCamera, type Scene } from 'three';
 import { GROVE_ARRIVAL, REGION_LAYOUTS } from '../content/layout/worldLayout';
-import { wings } from './Butterflies';
+import { FirstFlight } from './FirstFlight';
 import type { GameSceneId } from './regions/types';
 
 const smooth = MathUtils.smoothstep;
@@ -25,52 +25,21 @@ export function survey(id: GameSceneId, p: number, aspect: number) {
       eye.set(-8+16*p,4+2.1*p,13-3*p);
       at.set(0,3.3,-3);break;
     case 'hub':
-      eye.set(-4.2+8.4*p,2.25+3.5*p,10-1.7*p);
-      at.set(0,3.35+1.36*p,.7);break;
+      // Rise from the returning villagers to the highest spray. A bowed
+      // dolly keeps the whole blossoming crown in frame as we cross center.
+      eye.set(-4.9+9.8*p,2.31+3.82*p,12.36-1.22*p+.45*Math.sin(Math.PI*p));
+      at.set(0,4.1+.55*p,.51);break;
   }
-  eye.lerp(at,-narrow*(id==='hub'?.55:.22));
+  if (id==='hub') {
+    // On portrait screens travel along the clear aisle between the two
+    // pairs of path trees. Backing up along the lens would hit a trunk.
+    const retreat = Math.max(0,12.65/aspect-10.48);
+    eye.z = Math.min(eye.z + retreat, GROVE_ARRIVAL.arch[2]-1.08-.55*p);
+    eye.x *= 1 - .85*narrow;
+    eye.y += .67*narrow*(1-p);
+  } else eye.lerp(at,-narrow*.22);
   const origin = new Vector3(...REGION_LAYOUTS[id==='hub'?'heart_grove':id].center);
   return {eye:eye.add(origin),at:at.add(origin)};
-}
-
-function moth(scene:Scene) {
-  const wing=new Mesh(wings('hub'),new MeshBasicMaterial({vertexColors:true,side:DoubleSide,color:0xffdb79}));
-  wing.name='First light';wing.material.color.multiplyScalar(3.6);
-  const time={value:0};
-  wing.material.onBeforeCompile=shader=>{
-    shader.uniforms.age=time;
-    shader.vertexShader=`uniform float age; attribute float wing;\n`+shader.vertexShader.replace('#include <begin_vertex>',`
-      float angle=wing*(.43+.84*sin(age*16.5));
-      vec3 transformed=vec3(position.x*cos(angle)-position.y*sin(angle),position.x*sin(angle)+position.y*cos(angle),position.z);
-    `);
-  };
-  const dust=new InstancedMesh(new PlaneGeometry(),new ShaderMaterial({
-    transparent:true,depthWrite:false,blending:AdditiveBlending,
-    vertexShader:`varying vec2 q;void main(){q=uv*2.-1.;vec4 v=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);v.xy+=position.xy*instanceMatrix[0].x;gl_Position=projectionMatrix*v;}`,
-    fragmentShader:`varying vec2 q;void main(){float d=dot(q,q);gl_FragColor=vec4(1.,.61,.174,.31*exp(-d*5.)+.83*exp(-d*88.));
-    #include <colorspace_fragment>
-    }`,
-  }),29);
-  dust.frustumCulled=false;
-  scene.add(wing,dust);
-  const trail=new Object3D();
-  return {
-    draw(at:(seconds:number)=>Vector3,age:number,size:number) {
-      time.value=age;
-      wing.position.copy(at(age));wing.scale.setScalar(.245*size);
-      wing.rotation.set(.57+.23*Math.sin(age*4),.64*Math.cos(age*2),.4*Math.sin(age*2));
-      for(let i=0;i<dust.count;i++) {
-        const tail=i/dust.count;
-        trail.position.copy(at(Math.max(0,age-tail*.35)));
-        trail.position.x+=Math.sin(i*51+age*2)*tail*.25;
-        trail.position.y+=Math.cos(i*93-age*2)*tail*.21;
-        trail.scale.setScalar((i===0?1.54:.23*(1-tail))*size);
-        trail.updateMatrix();dust.setMatrixAt(i,trail.matrix);
-      }
-      dust.instanceMatrix.needsUpdate=true;
-    },
-    dispose(){scene.remove(wing,dust);dust.dispose();for(const mesh of [wing,dust]) {mesh.geometry.dispose();mesh.material.dispose();}},
-  };
 }
 
 /** Owns the camera only while controls are suspended. No save or story writes. */
@@ -80,8 +49,7 @@ export class GardenShot {
   private readonly veil=document.createElement('div');
   private readonly start;
   private readonly rotation;
-  private readonly trail?: CatmullRomCurve3;
-  private readonly guide?: ReturnType<typeof moth>;
+  private readonly guide?: FirstFlight;
   private readonly duration:number;
   private age=0;
   spoken=false;
@@ -92,16 +60,7 @@ export class GardenShot {
     if (camera.userData.gardenFocus) camera.userData.gardenFocus.w = 0;
     this.start=camera.position.clone();this.rotation=camera.quaternion.clone();
     this.duration=id==='path'?(reduced?5.8:8.6):reduced?1.45:6.6;
-    if(id==='path'&&!reduced) {
-      // Stay inside the authored south-path gap. The sleeping crown is at
-      // the far end of the path; don't teleport the player past the wick.
-      const [x,,z] = GROVE_ARRIVAL.arch;
-      this.trail = new CatmullRomCurve3([
-        new Vector3(-4.1, 7.5, z + 12), new Vector3(-1.4, 3.8, z + 7),
-        new Vector3(x, 1.8, z + 3), new Vector3(x, 1.52, z), this.start,
-      ]);
-      this.guide=moth(scene);
-    }
+    if (id === 'path' && !reduced) this.guide = new FirstFlight(scene, this.start);
     this.overlay.className='garden-shot';this.overlay.dataset.shot=id;
     const button=document.createElement('button');button.textContent='Skip';button.onclick=skip;
     this.caption.setAttribute('role','status');
@@ -115,19 +74,9 @@ export class GardenShot {
     const p=Math.min(1,this.age/this.duration);
     const camera=this.camera;
     if(this.id==='path') {
-      if(this.trail) {
-        const fly=(t:number)=>this.trail!.getPoint(smooth(t,-1.35,7.46));
-        const at=(t:number)=>{
-          const a=fly(t+.54), drift=1-smooth(t,4,7.8);
-          a.x+=Math.sin(t*2.45)*.73*drift;
-          a.y+=Math.sin(t*3.75)*.32-.83;
-          a.z-=3.15;
-          return a.lerp(new Vector3(...GROVE_ARRIVAL.lantern).setY(1.7),smooth(t,5.35,8.2));
-        };
-        camera.position.copy(fly(this.age));
-        camera.lookAt(at(this.age));
+      if (this.guide) {
+        this.guide.trace(camera, this.age);
         camera.quaternion.slerp(this.rotation,smooth(this.age,4.25,7.78));
-        this.guide?.draw(at,this.age,1-smooth(p,.79,.96));
       }
       this.veil.style.opacity=String(this.reduced?0:1-smooth(p,0,.08));
     } else {

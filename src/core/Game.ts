@@ -699,15 +699,16 @@ export class Game {
     }
     this.updateActiveRegion();
     const landed = this.player.consumeLandedThisFrame();
-    this.steps?.update(this.time.delta, this.player.position, this.player.isGrounded && this.player.footing === 'earth', landed);
+    const footfall = this.player.figure.footfall;
+    const footing = footfall?.footing ?? this.player.footing;
+    this.steps?.update(this.time.delta, this.player.position, this.player.isGrounded && footing === 'earth', landed, footfall);
     this.audio.updateMovement(
-      this.time.delta,
+      footfall?.side ?? 0,
       this.player.travelSpeed,
-      this.player.isGrounded,
       this.player.consumeJumpedThisFrame(),
       landed,
       this.player.consumeSprintBurstThisFrame(),
-      this.player.footing,
+      footing,
     );
     this.audio.update(this.time.delta, this.player.position, this.cameraRig.yaw);
 
@@ -730,8 +731,10 @@ export class Game {
       this.destination, this.guidedSite ?? this.nearbyStoryContact(),
     );
 
-    if (this.observingGarden && (this.time.elapsed > this.interactionFocusExpiresAt || this.input.steering ||
-        this.player.speed > 0.3 || zoom || Math.abs(look.x) + Math.abs(look.y) > 2)) {
+    const leaveGreeting = this.animalFocus && (manualLook || this.input.steering ||
+      this.player.speed > 0 || !this.player.isGrounded || this.time.elapsed > this.interactionFocusExpiresAt);
+    if (leaveGreeting || (this.observingGarden && (this.time.elapsed > this.interactionFocusExpiresAt ||
+        this.input.steering || this.player.speed > 0.3 || zoom || Math.abs(look.x) + Math.abs(look.y) > 2))) {
       this.clearInteractionFocus();
     }
     const focus = this.resolveCameraFocus();
@@ -747,10 +750,7 @@ export class Game {
     if (floor && this.firstDance?.partner) {
       const partner = this.firstDance.partner.object.position;
       const previous = this.firstDance.lastAge;
-      // The middle of the shot frames both faces in profile. Hold it
-      // still for the whole song when camera movement is reduced.
-      const shot = floor.reduced ? festivalReel.finalNote * .5 : danceAge;
-      this.cameraRig.frameFirstDance(floor.visitor, partner, shot, this.sceneRuntime.npcs);
+      this.cameraRig.frameFirstDance(floor.visitor, partner, danceAge, this.sceneRuntime.npcs, floor.reduced);
       if (!floor.reduced) this.steps?.dance(floor.visitor, partner, previous, danceAge);
       if (!floor.reduced && previous < festivalReel.finalNote && danceAge >= festivalReel.finalNote) {
         const between = floor.centre.clone().setY(partner.y + .1);
@@ -1729,7 +1729,7 @@ export class Game {
     this.player.group.rotation.y = Math.atan2(toward.x - from.x, toward.z - from.z);
     this.reply = { toward, gaze: toward.clone(), age: 0 };
     this.root.classList.add('gardener-reply', 'listening');
-    this.player.playGesture('greet', this.reply.gaze);
+    this.player.playGesture('farewell', this.reply.gaze);
     this.dialogue.show(this.profile.username, gardenerFarewell, { accent: this.profile.color, hold: true });
     this.audio.playDialogueLine('gardener', gardenerFarewell);
   }
@@ -1753,11 +1753,11 @@ export class Game {
       npc.setSpeaking(false, from, still, true, undefined, {mood: 'reunion', bow});
       npc.update(this.time.elapsed);
     }
-    this.player.updateConversation(this.time.delta);
+    this.player.updateConversation(this.time.delta, t);
     const figure = this.player.figure;
     figure.setSpeaking(true, still ? undefined : this.audio.dialoguePose());
     this.cameraRig.frameConversation(reply.toward, figure.group, this.time.delta, still,
-      window.innerHeight, this.dialogue.frame, 1, this.sceneRuntime.npcs);
+      window.innerHeight, this.dialogue.frame, 1, this.sceneRuntime.npcs, 1.51);
     // Hold for silent readers and late audio. A stalled fetch/context must not lock the player.
     reply.age += Math.min(this.time.frameSeconds, .5);
     if (reply.age < 5.65 || (this.audio.holdingCaption && reply.age < 11)) return;
@@ -1849,6 +1849,8 @@ export class Game {
       }
     }
     interactable.interact({
+      visitor: this.player.position,
+      offeredFlower: this.player.figure.offeredFlower,
       world: this.world,
       bloom: this.bloom,
       audio: this.audio,
