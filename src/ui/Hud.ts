@@ -1,6 +1,6 @@
 import { mothMark } from './EchoInlays';
 import { taskPictures } from './FieldworkArt';
-import { blossom, marks, pathLantern, showWalking, walkButton } from './GardenMarks';
+import { blossom, keycap, marks, pathLantern, showWalking, walkButton } from './GardenMarks';
 import { browserStorage } from '../core/BrowserStorage';
 import { prefersTouchControls } from '../utils/device';
 import type { SettingsStore } from '../core/SettingsStore';
@@ -186,7 +186,8 @@ export class Hud {
     this.pulse.setAttribute('aria-keyshortcuts', 'Q');
     this.pulse.title = 'Life Pulse shows the way (Q)';
     this.pulse.setAttribute('aria-label', 'Life Pulse');
-    this.pulse.innerHTML = '<span class="pulse-label">' + marks.Pulse + 'Pulse <kbd aria-hidden="true">Q</kbd></span>';
+    this.pulse.innerHTML = '<span class="pulse-label">' + marks.Pulse + 'Pulse</span>';
+    this.pulse.firstElementChild!.append(keycap('Q', false), keycap('LB'));
     this.actions.append(this.walk);
     if (this.useTouchControls) this.actions.append(this.bearing);
     else {
@@ -254,12 +255,14 @@ export class Hud {
     this.echoesButton.hidden = true;
     this.echoesButton.className = 'hud-card hud-echoes';
     this.echoesButton.innerHTML = mothMark + 'Echoes';
+    this.echoesButton.append(keycap('View'));
     this.echoesButton.setAttribute('aria-haspopup', 'dialog');
     this.echoesButton.setAttribute('aria-keyshortcuts', 'B');
     this.echoesButton.title = this.useTouchControls ? 'The Moth’s Song' : 'The Moth’s Song (B)';
     this.helpToggle.type = 'button';
     this.helpToggle.className = 'hud-help-toggle';
     this.helpToggle.innerHTML = marks.book + 'Guide';
+    this.helpToggle.append(keycap('Menu'));
     this.helpToggle.setAttribute('aria-controls', 'hud-guide-panel');
     this.helpToggle.setAttribute('aria-haspopup', 'dialog');
     this.helpToggle.setAttribute('aria-keyshortcuts', 'Escape');
@@ -306,18 +309,36 @@ export class Hud {
     controls.className = 'hud-controls';
     const controlTips = this.useTouchControls
       ? [['Stick', 'Move'], ['Drag', 'Look around'], ['Dash', 'Hold to sprint'], ['Jump', 'Leap'], ['Use', 'Interact'], ['Pulse', 'Find a path']]
-      : [['WASD', 'Move'], ['Arrows', 'Look around'], ['Shift', 'Hold to sprint'], ['Space', 'Jump'], ['E', 'Interact'], ['Q', 'Life Pulse'], ['F', 'Walk or stop'], ['M', 'Toggle sound']];
+      : [['WASD', 'Move'], ['Arrows', 'Look around'], ['Shift', 'Hold to sprint'], ['Space', 'Jump'], ['E', 'Interact'], ['Q', 'Life Pulse'], ['F', 'Walk or stop'], ['M', 'Toggle sound'], ['C', 'Recenter'], ['Esc', 'Field guide']];
+    const padTips = [
+      ['Left stick', 'Move'], ['Right stick', 'Look around'],
+      ['A / ×', 'Jump or confirm'], ['X / □', 'Use or advance'],
+      ['Y / △', 'Walk there'], ['B / ○', 'Back or stop'],
+      ['LB / L1', 'Life Pulse'], ['RB / R1', 'Hold to sprint'],
+      ['LT / L2', 'Zoom out'], ['RT / R2', 'Zoom in'],
+      ['R3', 'Recenter'], ['Menu / Options', 'Guide'],
+    ];
+    const grid = (tips: string[][]) => `<div class="hud-controls-grid">
+      ${tips.map(([key, action]) => `<div><kbd>${key}</kbd><span>${action}</span></div>`).join('')}
+    </div>`;
     controls.innerHTML = `
       <summary class="hud-details-toggle">Controls</summary>
-      <div class="hud-controls-grid">
-        ${controlTips.map(([key, action]) => `<div><kbd>${key}</kbd><span>${action}</span></div>`).join('')}
+      <div class="without-gamepad">
+        ${grid(controlTips)}
+        <p class="hud-copy">${this.useTouchControls
+          ? 'Tap the ground to walk, or choose Walk there to follow your objective. Steer to stop. Pinch to zoom. Tap Use or the gold prompt when you arrive.'
+          : 'Press F to walk to your objective. Steer to stop. When you arrive, press E or choose the gold prompt.'}</p>
+        ${this.useTouchControls ? '' : '<p class="hud-copy">Click the garden for mouse look. Use the pointer on cards and puzzles. Esc frees the mouse, then closes an activity or toggles the guide. Scroll or use + and − to zoom.</p>'}
       </div>
-      <p class="hud-copy">${this.useTouchControls
-        ? 'Tap the ground to walk, or choose Walk there to follow your objective. Steer to stop. Pinch to zoom. Tap Use or the gold prompt when you arrive.'
-        : 'Press F to walk to your objective. Steer to stop. When you arrive, press E or choose the gold prompt.'}</p>
-      ${this.useTouchControls ? '' : '<p class="hud-copy">Click the garden for mouse look. Use the pointer on cards and puzzles. Esc frees the mouse, then closes an activity or toggles the guide. Scroll or use + and − to zoom.</p>'}
+      <div class="gamepad-only">
+        <p class="hud-copy"><strong>Controller</strong> · Xbox / PlayStation</p>
+        ${grid(padTips)}
+        <p class="hud-copy">Use the D-pad or left stick to navigate and the right stick to scroll.
+          Press LB or RB to move between controls. Press left or right to change a setting.</p>
+        <p class="hud-copy">Press the right stick (R3) to center the camera behind your gardener. Press A or X to skip the opening scene.</p>
+      </div>
       <p class="hud-copy"><strong>Bloom leap.</strong> Find a Bloom Charm, then
-        ${this.useTouchControls ? 'tap Jump' : 'press Space'} again in midair.</p>
+        <span class="without-gamepad">${this.useTouchControls ? 'tap Jump' : 'press Space'}</span><span class="gamepad-only">press A (×)</span> again in midair.</p>
     `;
     const credits = document.createElement('a');
     credits.className = 'hud-credits-link';
@@ -430,11 +451,14 @@ export class Hud {
 
   onSongbook(handler: () => void): void {
     const tip = document.createElement('p');
-    tip.className = 'hud-copy';
+    tip.className = 'hud-copy without-gamepad';
     tip.textContent = this.useTouchControls
       ? 'Tap Echoes to read clues, follow the lantern moth or replay a verse.'
       : 'Press B for Echoes. Use 1–5 to select a keepsake, then track it or replay its verse.';
-    this.corner.querySelector('.hud-controls')?.append(tip);
+    const padTip = document.createElement('p');
+    padTip.className = 'hud-copy gamepad-only';
+    padTip.textContent = 'Press View (Share or Create) to open Echoes. Choose a keepsake to track it or replay its verse.';
+    this.corner.querySelector('.hud-controls')?.append(tip, padTip);
     this.echoesButton.hidden = false;
     this.echoesButton.addEventListener('click', handler);
   }
@@ -638,12 +662,8 @@ export class Hud {
     if (text.startsWith('E ')) {
       this.prompt.innerHTML = marks.Use;
       this.prompt.append(document.createTextNode(text.slice(2)));
-      if (!this.useTouchControls) {
-        const key = document.createElement('kbd');
-        key.textContent = 'E';
-        key.setAttribute('aria-hidden', 'true');
-        this.prompt.append(key);
-      }
+      if (!this.useTouchControls) this.prompt.append(keycap('E', false));
+      this.prompt.append(keycap('X'));
     } else {
       this.prompt.textContent = text;
     }

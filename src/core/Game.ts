@@ -6,6 +6,8 @@ import { MothSongPanel } from '../ui/MothSongPanel';
 import { MathUtils, Object3D, Vector3 } from 'three';
 import { EventBus } from './EventBus';
 import { Input } from './Input';
+import { Controller, Pad } from './Gamepad';
+import { navigateMenu } from '../ui/ControllerMenu';
 import { fieldActions, fieldwork, type Fieldwork } from '../content/fieldwork';
 import { FieldworkPanel } from '../ui/FieldworkPanel';
 import { Wayfinder } from '../world/Wayfinder';
@@ -88,6 +90,8 @@ export class Game {
   private readonly root: HTMLDivElement;
   private readonly renderer: Renderer;
   private readonly input: Input;
+  private readonly controller = new Controller();
+  private explainedControllerSound = false;
   private readonly settingsStore = new SettingsStore();
   private currentSettings = this.settingsStore.load();
   private readonly performanceMonitor = new PerformanceMonitor();
@@ -187,6 +191,7 @@ export class Game {
     this.renderer.canvas.tabIndex = -1;
     this.renderer.canvas.setAttribute('aria-label', 'Heart Grove garden');
     this.input = new Input(this.renderer.canvas, hint => {
+      if (this.controller.active) return;
       this.hud.setToast(hint === 'free'
         ? 'Mouse free · Click the garden to look around.'
         : 'Drag to look around, or use the arrow keys.');
@@ -438,9 +443,7 @@ export class Game {
           kicker: firstCharm ? 'First charm · Ability unlocked' : 'Bloom Charm found',
           title: firstCharm ? 'Bloom Leap' : `${result.collected} of ${result.total} gathered`,
           copy: firstCharm
-            ? this.mobileControls.isVisible
-              ? 'Tap Jump again in midair to spring from a bloom. Land to recharge.'
-              : 'Press Space again in midair to spring from a bloom. Land to recharge.'
+            ? `${this.controller.active ? 'Press A' : this.mobileControls.isVisible ? 'Tap Jump' : 'Press Space'} again in midair to spring from a bloom. Land to recharge.`
             : 'The charm is saved. Keep exploring the edges for hidden memories.',
           accent: result.accent,
         });
@@ -532,6 +535,11 @@ export class Game {
         break;
       }
 
+      case 'KeyC': {
+        if (!event.ctrlKey && !event.metaKey && !event.altKey) this.recenterCamera();
+        break;
+      }
+
       case 'KeyQ': {
         this.triggerPulse();
         break;
@@ -549,6 +557,55 @@ export class Game {
     }
   };
 
+  private recenterCamera(): void {
+    if (this.firstDance || this.escort || this.observingGarden || this.walking.active) return;
+    this.endCharacterShot();
+    this.clearInteractionFocus();
+    this.cameraRig.recenter(this.player.group.rotation.y, this.currentSettings.reducedMotion);
+  }
+
+  private pollController(): void {
+    const inMenu = this.introOverlay.isOpen || this.hud.isGuideOpen || this.fieldPanel.isModal ||
+      this.farewellOverlay.isOpen || this.conversation.isOpen || this.songbook.isOpen;
+    const pad = this.controller.poll(inMenu);
+    if (this.controller.active !== this.root.hasAttribute('data-gamepad')) {
+      this.root.toggleAttribute('data-gamepad', this.controller.active);
+      if (this.controller.active && this.input.isPointerLocked) this.input.releasePointerLock();
+      this.hud.updatePanel(this.buildHudPanel());
+    }
+    this.input.setGamepad(0, 0, false);
+    if (!pad) return;
+    if (pad.changed) this.wakeAudio();
+    if (this.shot) {
+      if ([Pad.confirm, Pad.use, Pad.back, Pad.menu].some(pad.pressed)) this.finishShot();
+      return;
+    }
+    if (this.passage || this.reply) return;
+    if (inMenu) {
+      navigateMenu(pad, this.time.delta);
+      return;
+    }
+
+    // Handle scene changes before applying movement so the same frame cannot
+    // also jump, skip a page, or turn the camera behind an opened dialog.
+    if (pad.pressed(Pad.menu)) { this.hud.toggleGuide(); return; }
+    if (pad.pressed(Pad.view)) { this.openSongbook(); return; }
+    if (pad.pressed(Pad.use)) { this.tryInteract(); return; }
+    if (pad.pressed(Pad.back)) {
+      if (this.walking.active) this.stopWalk();
+      else if (this.trail) this.endFieldwork(false);
+      return;
+    }
+    this.input.setGamepad(pad.move.x, pad.move.y, pad.sprint);
+    const rate = this.time.delta * 990 * (.36 + .64 * Math.hypot(pad.look.x, pad.look.y));
+    this.input.addLookDelta(pad.look.x * rate, pad.look.y * rate);
+    this.input.addZoomDelta(pad.zoom * this.time.delta * 1.8);
+    if (pad.pressed(Pad.recenter)) this.recenterCamera();
+    if (pad.pressed(Pad.confirm)) this.input.requestJump();
+    if (pad.pressed(Pad.walk)) this.toggleWalk();
+    if (pad.pressed(Pad.left)) this.triggerPulse();
+  }
+
   private toggleSound() {
     const muted = this.audio.toggleMute(!this.introOverlay.isOpen);
     if (!muted && this.firstDance) this.audio.playJourneyCue('welcome', this.firstDance.playhead);
@@ -560,6 +617,7 @@ export class Game {
 
   private loop = (): void => {
     this.time.tick();
+    this.pollController();
     if (!this.shot && this.repairReply && this.time.elapsed >= this.repairReply.at &&
         !this.hud.isGuideOpen && !this.songbook.isOpen && !this.introOverlay.isOpen && !this.fieldPanel.isModal) {
       const id = this.sceneRuntime.id;
@@ -692,7 +750,10 @@ export class Game {
     }
     this.cameraRig.applyLook(look);
     this.cameraRig.applyZoom(zoom);
-    const bloomLeap = this.player.update(this.time.delta, this.input, this.cameraRig.yaw, this.walking.waypoint, this.escort ? .48 : .84);
+    const movementYaw = this.cameraRig.walkYaw(this.input, this.time.delta,
+      this.currentSettings.cameraFollow && !this.currentSettings.reducedMotion && !story && !guided && !this.animalFocus,
+      this.player.isGrounded && this.player.travelSpeed > .1);
+    const bloomLeap = this.player.update(this.time.delta, this.input, movementYaw, this.walking.waypoint, this.escort ? .48 : .84);
     if (bloomLeap) {
       this.bloom.spawnBurst(this.player.position, this.profile.color, 0.9);
       this.audio.playFieldNote(2);
@@ -851,6 +912,11 @@ export class Game {
     this.mobileControls.setActive(canPlay);
 
     if (canPlay) {
+      if (this.controller.active && !this.explainedControllerSound && !this.audio.muted &&
+          navigator.userActivation?.hasBeenActive === false) {
+        this.explainedControllerSound = true;
+        this.hud.setToast('Click the garden or press a key for sound.');
+      }
       this.input.setMode('play');
       this.renderer.canvas.focus({ preventScroll: true });
     }
@@ -2037,12 +2103,13 @@ export class Game {
         kicker: 'The Moth’s Song · ' + echo.name,
         title: echoRoute(echo, this.activeRegionId).title,
         description: this.activeRegionId === echo.regionId ? echo.clue : 'Follow the lantern moth to the arch on the way to ' + echo.region + '.',
-        hint: this.mobileControls.isVisible ? 'Tap Pulse to mark the destination. Open Echoes to stop.' : 'Q marks the destination. Open Echoes (B) to stop.',
+        hint: this.controller.active ? 'LB marks the destination. Open Echoes (View) to stop.' :
+          this.mobileControls.isVisible ? 'Tap Pulse to mark the destination. Open Echoes to stop.' : 'Q marks the destination. Open Echoes (B) to stop.',
         progressLabel: `${count}/${echoes.length} verses`,
         ratio: count / echoes.length,
       };
     }
-    const story = groveObjective(this.chapter, this.sceneRuntime.id === 'hub', this.mobileControls.isVisible);
+    const story = groveObjective(this.chapter, this.sceneRuntime.id === 'hub', this.mobileControls.isVisible, this.controller.active);
     if (story) return story;
     if (this.guideChoice === 'story') {
       return {
@@ -2098,7 +2165,8 @@ export class Game {
         description: nextTask
           ? `${destination?.displayName} is ready for a visit. You can start with any garden.`
           : 'Step through any glowing gate to visit a garden.',
-        hint: this.mobileControls.isVisible ? 'Tap Pulse for a path to the gate.' : 'Press Q for a path to the gate.',
+        hint: this.controller.active ? 'Press LB for a path to the gate.' :
+          this.mobileControls.isVisible ? 'Tap Pulse for a path to the gate.' : 'Press Q for a path to the gate.',
         progressLabel: `${summary.thrivingRegions} of ${summary.totalRegions} gardens in bloom`,
         ratio: ratio(summary.thrivingRegions, summary.totalRegions),
       };
@@ -2111,7 +2179,8 @@ export class Game {
         kicker: 'In the garden',
         title: nextTask.displayName,
         description: nextTask.description,
-        hint: this.mobileControls.isVisible ? 'Follow your Pulse to the site, then tap Use.' : 'Press Q to find the site, then E to begin.',
+        hint: this.controller.active ? 'Press LB to find the site, then X to begin.' :
+          this.mobileControls.isVisible ? 'Follow your Pulse to the site, then tap Use.' : 'Press Q to find the site, then E to begin.',
         progressLabel: `${region.completedTasks.length} of ${region.totalTasks} flowers`,
         ratio: region.completionRatio,
       };
@@ -2281,6 +2350,7 @@ export class Game {
     this.fieldPanel.dispose();
     this.wayfinder.dispose();
     this.portrait?.dispose();
+    this.controller.dispose();
     this.input.dispose();
     this.endCharacterShot();
     this.bloom.clear();

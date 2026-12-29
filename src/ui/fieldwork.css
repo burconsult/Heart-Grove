@@ -175,6 +175,23 @@
 }
 .fieldwork-tile.is-hint small { background: #ffdf7d; color: #0b3532; }
 
+/* A cool focus ring and a small pointer stay distinct from the gold solution hint. */
+#app[data-gamepad] :is(.fieldwork-tile, .fieldwork-note):focus {
+  z-index: 2;
+  outline: 3px solid #a1ffff;
+  outline-offset: 3px;
+}
+#app[data-gamepad] :is(.fieldwork-tile, .fieldwork-note):focus::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: calc(50% - 8px);
+  border-inline: 8px solid transparent;
+  border-top: 10px solid #a1ffff;
+  filter: drop-shadow(0 2px 2px #103332);
+}
+#app[data-gamepad] .fieldwork-tracker:has(.walking) .fieldwork-leave kbd { display: none; }
+
 [data-pitch="0"] { --petal: #5cbde5; --petal-edge: #b1effc; }
 [data-pitch="1"] { --petal: #ffb83e; --petal-edge: #fff1b2; }
 [data-pitch="2"] { --petal: #f583a9; --petal-edge: #ffc7cd; }

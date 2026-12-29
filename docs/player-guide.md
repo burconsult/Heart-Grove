@@ -10,22 +10,30 @@ Open **Guide** in the Grove and choose any of the four garden pictures. Try Sunk
 
 ## Controls
 
-| Action | Keyboard or mouse |
-| --- | --- |
-| Walk, dash, jump | `WASD`, hold `Shift`, press `Space` |
-| Walk to the next objective or trail light | `F` or **Walk there**. Press again or steer to stop. |
-| Look around | Click the scenery and move the mouse. You can also drag or use the arrow keys. |
-| Zoom | Scroll or press `+` or `−` |
-| Interact | `E` or the gold action button |
-| Turn tiles or play notes | Number keys or click the tile or flower |
-| Send a Life Pulse toward your objective | `Q` |
-| Open the songbook | `B` or **Echoes** |
-| Toggle sound | `M` |
-| Release the pointer | `Escape`. With the pointer free, press again to leave an activity or toggle the guide. |
+For a controller, connect it to your computer, focus the game tab and press a button. The game uses the browser’s standard gamepad layout. If the game is silent, click the garden or press a key once to enable sound. The table lists Xbox buttons first, followed by PlayStation equivalents.
+
+| Action | Keyboard or mouse | Controller |
+| --- | --- | --- |
+| Walk, sprint, jump | `WASD`, hold `Shift`, press `Space` | Left stick, hold RB / R1, press A / × |
+| Walk to your objective | `F` or **Walk there** | Y / △ |
+| Look around | Click the scenery and move the mouse, drag or use the arrow keys | Right stick |
+| Face the way you’re walking | `C` | Press the right stick (R3) |
+| Zoom in or out | Scroll or press `+` or `−` | RT / R2 in, LT / L2 out |
+| Interact or advance a conversation | `E` or the gold action button | X / □ |
+| Turn tiles or play notes | Number keys or click | Choose with the D-pad, press A / × |
+| Life Pulse | `Q` | LB / L1 |
+| Open Echoes | `B` or **Echoes** | View / Share |
+| Field guide | `Escape` with the pointer free | Menu / Options |
+| Back or cancel | `Escape` | B / ○ |
+| Toggle sound | `M` | Sound in the field guide |
+
+Steer to stop **Walk there**. The camera gently follows diagonal walks. Turn off **Follow camera** in **Guide → Settings** for manual control. **Reduced motion** also disables automatic turns during free exploration.
+
+In menus, use the D-pad or left stick to move and A / × to select. The shoulder buttons step through controls. Use left and right to change a selection and the right stick to scroll. You can pick a cape color with the controller. Use a keyboard to type a name.
 
 On a touchscreen, tap the ground to walk or use the stick to steer. Drag to look around and pinch to zoom. Tap a tile or note to play it.
 
-When the mouse controls the camera, a small gold pointer appears for story cards, puzzles and Echoes. The camera responds again when you return to play. Click the scenery to resume mouse look after releasing the pointer.
+When the mouse controls the camera, a small gold pointer appears for story cards, puzzles and Echoes. The camera responds again when you return to play. Press `Escape` to free the pointer. Click the scenery to resume mouse look.
 
 ## The gardens
 

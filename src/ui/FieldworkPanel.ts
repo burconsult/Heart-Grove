@@ -2,7 +2,7 @@ import type { Fieldwork } from '../content/fieldwork';
 import { ChannelBoard, DIRECTIONS, EchoPhrase } from '../world/Fieldwork';
 import { prefersTouchControls } from '../utils/device';
 import { noteFlower, portSign, waterway } from './FieldworkArt';
-import { blossom, showWalking, walkButton } from './GardenMarks';
+import { blossom, keycap, showWalking, walkButton } from './GardenMarks';
 import './fieldwork.css';
 
 type DeskActivity = Exclude<Fieldwork, { kind: 'trail' }>;
@@ -86,8 +86,10 @@ export class FieldworkPanel {
     else this.buildEcho(activity);
     this.dialog.showModal();
     this.dialog.scrollTop = 0;
-    // A focus ring around the first tile can otherwise look like a hint.
-    this.title.focus({ preventScroll: true });
+    // Start a controller on a playable tile. For other inputs the title
+    // keeps an initial focus ring from looking like a puzzle hint.
+    const first = this.dialog.closest('[data-gamepad]') && this.shortcuts.find(button => !button.disabled);
+    (first || this.title).focus({ preventScroll: true });
   }
 
   openTrail(title: string, copy: string, accent: string): void {
@@ -129,6 +131,7 @@ export class FieldworkPanel {
     button.type = 'button';
     button.className = 'fieldwork-leave';
     button.textContent = 'Back to garden';
+    button.append(keycap('B'));
     button.addEventListener('click', () => { if (!this.finished) this.onLeave(); });
     return button;
   }
@@ -210,8 +213,10 @@ export class FieldworkPanel {
       }
       layout.append(tile);
     });
-    this.playArea.append(layout, this.controlsHint(prefersTouchControls()
-      ? 'Tap a tile to turn it.' : 'Click a tile or press its number to turn it.'), help);
+    this.playArea.append(layout, this.controlsHint(
+      prefersTouchControls() ? 'Tap a tile to turn it.' : 'Click a tile or press its number to turn it.',
+      'Choose a tile with the D-pad. Press A (×) to turn it.',
+    ), help);
     sync();
   }
 
@@ -236,8 +241,10 @@ export class FieldworkPanel {
     replay.type = 'button';
     replay.className = 'fieldwork-replay';
     replay.textContent = 'Replay the call';
-    const hint = this.controlsHint(prefersTouchControls()
-      ? 'Tap the flowers in the order above.' : 'Match the flowers. Click or use keys 1–3.');
+    const hint = this.controlsHint(
+      prefersTouchControls() ? 'Tap the flowers in the order above.' : 'Match the flowers. Click or use keys 1–3.',
+      'Choose a flower with the D-pad. Press A (×) to play it.',
+    );
     const clearCall = () => {
       this.clearTimers();
       for (const element of [...this.shortcuts, ...marks]) element.classList.remove('is-sounding', 'is-hint');
@@ -271,12 +278,7 @@ export class FieldworkPanel {
       button.dataset.pitch = String(note);
       button.innerHTML = noteFlower(note);
       button.append(label);
-      if (!prefersTouchControls()) {
-        const key = document.createElement('kbd');
-        key.textContent = String(note + 1);
-        key.setAttribute('aria-hidden', 'true');
-        button.append(key);
-      }
+      if (!prefersTouchControls()) button.append(keycap(String(note + 1), false));
       button.setAttribute('aria-keyshortcuts', String(note + 1));
       button.setAttribute('aria-label', `${label}, ${note + 1}`);
       button.addEventListener('click', () => {
@@ -308,10 +310,16 @@ export class FieldworkPanel {
     playback();
   }
 
-  private controlsHint(text: string): HTMLElement {
+  private controlsHint(text: string, controllerText: string): HTMLElement {
     const hint = document.createElement('p');
     hint.className = 'fieldwork-hint';
-    hint.textContent = text;
+    const standard = document.createElement('span');
+    standard.className = 'without-gamepad';
+    standard.textContent = text;
+    const controller = document.createElement('span');
+    controller.className = 'gamepad-only';
+    controller.textContent = controllerText;
+    hint.append(standard, controller);
     return hint;
   }
 

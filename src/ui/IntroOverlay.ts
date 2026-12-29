@@ -48,6 +48,7 @@ export class IntroOverlay {
   private readonly cover = document.createElement('div');
   private readonly voice: HTMLButtonElement;
   private readonly status: HTMLElement;
+  private readonly soundCue = document.createElement('span');
   private readonly profileDialog: HTMLDialogElement;
   private readonly preview = document.createElement('canvas');
   private readonly turn: HTMLButtonElement;
@@ -60,7 +61,7 @@ export class IntroOverlay {
   private readonly swatches: HTMLButtonElement[] = [];
   private readonly mutedVoiceHint = prefersTouchControls()
     ? 'Sound is muted. Open the field guide during play to turn it on.'
-    : 'Narration muted. Press M to enable sound.';
+    : 'Sound is muted. Press M or turn it on in the field guide.';
   private voiceRequest = 0;
   private playing = false;
 
@@ -171,13 +172,27 @@ export class IntroOverlay {
     const pairs = prefersTouchControls()
       ? [['Tap', 'Walk'], ['Drag', 'Look'], ['Use', 'Interact'], ['Pulse', 'Find a path']]
       : [['WASD', 'Move'], ['Click', 'Mouse look'], ['F', 'Walk there'], ['E', 'Interact'], ['Q', 'Life Pulse'], ['Esc', 'Free mouse']];
-    for (const [key, action] of pairs) {
-      const pair = document.createElement('span');
-      const keycap = document.createElement('kbd');
-      keycap.textContent = key;
-      pair.append(keycap, action);
-      controls.append(pair);
-    }
+    const addControls = (mode: string, hints: string[][]) => {
+      for (const [key, action] of hints) {
+        const pair = document.createElement('span');
+        pair.className = mode;
+        const keycap = document.createElement('kbd');
+        keycap.textContent = key;
+        pair.append(keycap, action);
+        controls.append(pair);
+      }
+    };
+    addControls('without-gamepad', pairs);
+    addControls('gamepad-only', [['D-pad', 'Navigate'], ['A / ×', 'Select'], ['B / ○', 'Back'], ['Menu', 'Guide']]);
+    this.soundCue.className = 'gamepad-only start-sound-cue';
+    this.soundCue.textContent = 'Click or press a key for sound.';
+    controls.append(this.soundCue);
+    // A controller can navigate before the browser allows audio playback.
+    const checkActivation = () => {
+      if (navigator.userActivation?.hasBeenActive) this.soundCue.hidden = true;
+    };
+    this.screen.addEventListener('pointerup', checkActivation);
+    this.screen.addEventListener('keydown', checkActivation);
     const row = this.profileDialog.querySelector('.start-swatches')!;
     for (const [name, color] of GLOW_COLORS) {
       const swatch = document.createElement('button');
@@ -200,7 +215,7 @@ export class IntroOverlay {
       this.turn.prepend(this.preview);
       this.syncColors();
       this.profileDialog.showModal();
-      if (!prefersTouchControls()) {
+      if (!prefersTouchControls() && !this.screen.closest('[data-gamepad]')) {
         this.nameInput.focus();
         this.nameInput.select();
       }
@@ -285,6 +300,7 @@ export class IntroOverlay {
 
   syncMuteState(): void {
     if (!this.isOpen) return;
+    this.soundCue.hidden = this.narration.isMuted() || navigator.userActivation?.hasBeenActive !== false;
     if (this.narration.isMuted()) {
       this.stopVoice(this.mutedVoiceHint);
     } else if (!this.playing) {

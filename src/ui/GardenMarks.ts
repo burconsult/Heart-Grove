@@ -30,17 +30,29 @@ export const blossom = `<svg viewBox="0 0 64 64" aria-hidden="true">
   <circle cx="32" cy="32" r="8" fill="#ffc458" stroke="#fff6ce" stroke-width="3"/>
 </svg>`;
 
+/** Keep shortcuts out of the button's accessible name as input devices change. */
+export function keycap(key: string, controller = true): HTMLElement {
+  const cap = document.createElement('kbd');
+  cap.className = controller ? 'gamepad-only' : 'without-gamepad';
+  cap.textContent = key;
+  cap.setAttribute('aria-hidden', 'true');
+  return cap;
+}
+
 export function walkButton(touch: boolean) {
   const button = document.createElement('button');
   button.className = 'garden-walk';
   button.type = 'button';
   button.setAttribute('aria-keyshortcuts', 'F');
-  button.innerHTML = marks.walk + '<span>Walk there</span>' + (touch ? '' : '<kbd aria-hidden="true">F</kbd>');
+  button.innerHTML = marks.walk + '<span>Walk there</span>';
+  if (!touch) button.append(keycap('F', false));
+  button.append(keycap('Y'));
   return button;
 }
 
 export function showWalking(button: HTMLButtonElement, moving: boolean) {
   button.classList.toggle('walking', moving);
   button.querySelector('span')!.textContent = moving ? 'Stop walking' : 'Walk there';
+  button.querySelector('.gamepad-only')!.textContent = moving ? 'B' : 'Y';
   button.querySelector('svg')!.outerHTML = moving ? marks.stop : marks.walk;
 }

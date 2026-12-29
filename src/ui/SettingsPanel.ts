@@ -14,6 +14,7 @@ export class SettingsPanel {
   private readonly fullscreen = new FullscreenControl();
   private readonly unsubscribe: () => void;
   private readonly subtitles: HTMLInputElement;
+  private readonly cameraFollow: HTMLInputElement;
   private readonly reducedMotion: HTMLInputElement;
   private readonly highContrast: HTMLInputElement;
   private readonly textScale: HTMLSelectElement;
@@ -40,6 +41,12 @@ export class SettingsPanel {
       'Reduced motion',
       'Reduce camera movement, bursts and transitions.',
       (checked) => this.store.update({ reducedMotion: checked }),
+    );
+    this.cameraFollow = this.createCheckbox(
+      'camera-follow',
+      'Follow camera',
+      'Ease behind diagonal walks. Reduced motion turns this off.',
+      (checked) => this.store.update({ cameraFollow: checked }),
     );
     this.highContrast = this.createCheckbox(
       'high-contrast',
@@ -82,6 +89,7 @@ export class SettingsPanel {
       title,
       this.subtitles.closest('label')!,
       this.reducedMotion.closest('label')!,
+      this.cameraFollow.closest('label')!,
       this.highContrast.closest('label')!,
       this.textScale.closest('label')!,
       this.quality.closest('label')!,
@@ -148,6 +156,8 @@ export class SettingsPanel {
   private sync(settings: SettingsData): void {
     this.subtitles.checked = settings.subtitles;
     this.reducedMotion.checked = settings.reducedMotion;
+    this.cameraFollow.checked = settings.cameraFollow && !settings.reducedMotion;
+    this.cameraFollow.disabled = settings.reducedMotion;
     this.highContrast.checked = settings.highContrast;
     this.textScale.value = settings.textScale;
     this.quality.value = settings.quality;

@@ -109,6 +109,19 @@ canvas {
   outline-offset: 3px;
 }
 
+/* The active input can change while a dialog or interaction is open. */
+#app:not([data-gamepad]) .gamepad-only,
+#app[data-gamepad] .without-gamepad { display: none; }
+
+/* Programmatic controller focus doesn't always match :focus-visible. */
+#app[data-gamepad] :where(button, a[href], input, select, summary):focus {
+  outline: 3px solid #fffbd3;
+  outline-offset: 3px;
+  scroll-margin-block: 6px;
+}
+#app[data-gamepad] .start-swatches button:focus { outline-offset: 1px; }
+#app[data-gamepad] .settings-row:focus-within { color: var(--field-gold); }
+
 .large-text {
   font-size: 118%;
 }
@@ -284,12 +297,27 @@ canvas {
 .hud-pulse svg { color: #b2ffd8; }
 .garden-walk svg, .hud-pulse svg, .hud-prompt svg { width: 23px; flex: none; }
 .hud-prompt svg { width: 20px; }
-:is(.garden-walk, .hud-pulse, .hud-prompt) kbd {
+:is(.garden-walk, .hud-pulse, .hud-prompt, .hud-help-toggle, .hud-echoes, .fieldwork-leave) kbd,
+#app[data-gamepad] :is(.grove-answer, .garden-shot button)::after {
   min-width: 1.6em;
   padding: 3px 5px;
   font: 850 .75rem/1.1 var(--font-ui);
   border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
   border-radius: 6px;
+}
+#app[data-gamepad] :is(.garden-walk, .hud-pulse, .hud-prompt) kbd { flex: none; }
+#app[data-gamepad] :is(.hud-help-toggle, .hud-echoes) svg { display: none; }
+#app[data-gamepad] :is(.hud-help-toggle, .hud-echoes) kbd { color: var(--field-gold); }
+#app[data-gamepad] .fieldwork-leave kbd,
+#app[data-gamepad] :is(.grove-answer, .garden-shot button)::after { display: inline-block; margin-left: 7px; }
+#app[data-gamepad] .grove-answer::after { content: 'X' / ''; }
+#app[data-gamepad] .garden-shot button::after { content: 'A / X' / ''; }
+@media (max-width: 720px) {
+  #app[data-gamepad] :is(.hud-help-toggle, .hud-echoes) { flex-direction: column; gap: 1px; }
+  #app[data-gamepad] :is(.hud-help-toggle, .hud-echoes) kbd { padding-block: 1px; }
+}
+@media (min-width: 721px) {
+  #app[data-gamepad] :is(.hud-help-toggle, .hud-echoes) { width: 8rem; }
 }
 @media (hover: hover) {
   :is(.hud-help-toggle, .hud-echoes, .garden-walk, .hud-pulse, .hud-prompt):hover { filter: brightness(1.11); }

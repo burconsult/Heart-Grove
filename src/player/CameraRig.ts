@@ -2,7 +2,7 @@ import { MathUtils, PerspectiveCamera, Vector3, Vector4 } from 'three';
 import type { Object3D, Scene } from 'three';
 import { waltzStep } from '../content/waltzSteps';
 import { CameraObstacles } from './CameraObstacles';
-import type { LookDelta } from '../core/Input';
+import type { Input, LookDelta } from '../core/Input';
 import type { RestorationView } from '../entities/Interactable';
 
 const CAMERA_OFFSET = new Vector3();
@@ -15,11 +15,12 @@ const FOCUS_TARGET_LERP = 0.11;
 const FOCUS_DISTANCE_PULL = 1.18;
 const FOCUS_HEIGHT_LIFT = 0.32;
 const WALKING_DISTANCE = 5.35;
+const WALKING_PITCH = -.22;
 const PORTRAIT_DISTANCE = 1.05;
 
 export class CameraRig {
   yaw = Math.PI;
-  pitch = -0.22;
+  pitch = WALKING_PITCH;
   private distance = WALKING_DISTANCE;
   private readonly height = 1.62;
   private focusTarget: Vector3 | null = null;
@@ -36,6 +37,11 @@ export class CameraRig {
   private storyDistance = 0;
   private danceAngle?: number;
   private turnTarget?: number;
+  private walk?: { direction: number; basis: number; age: number };
+  private manualHold = 0;
+  private centerTarget?: number;
+  private centerHeading?: { basis: number; angle?: number };
+  private snapCenter = false;
   private greetingAge = Infinity;
   private greetingMix = 0;
   private reveal?: Vector3;
@@ -57,22 +63,105 @@ export class CameraRig {
   }
 
   applyLook(delta: LookDelta): void {
-    if (delta.x || delta.y) this.cancelTurn();
-    this.yaw -= delta.x * 0.0022;
+    if (delta.x || delta.y) this.takeControl();
+    const turn = delta.x * .0022;
+    this.yaw -= turn;
+    // A small look adjustment should steer by just that amount, without
+    // suddenly adding the entire automatic turn to the player's heading.
+    if (this.walk) this.walk.basis -= turn;
+    if (this.centerHeading) this.centerHeading.basis -= turn;
     this.pitch = MathUtils.clamp(this.pitch - delta.y * 0.0016, -1.1, 0.26);
   }
 
   applyZoom(delta: number): void {
-    if (delta) this.cancelTurn();
+    if (delta) this.takeControl();
     this.distance = MathUtils.clamp(this.distance * Math.exp(delta), PORTRAIT_DISTANCE, WALKING_DISTANCE);
   }
 
+  private stopCentering(): void {
+    this.centerTarget = undefined;
+    this.snapCenter = false;
+  }
+
+  private releaseWalk(): void {
+    this.walk = undefined;
+    this.centerHeading = undefined;
+    this.stopCentering();
+  }
+
+  private takeControl(): void {
+    this.cancelTurn();
+    this.stopCentering();
+    this.manualHold = 1.25;
+  }
+
+  /** Keep the stick's world heading while easing the lens into a diagonal.
+   * Feeding the changing camera yaw back to movement every frame would turn
+   * a held diagonal into a circle. A fresh direction uses the new view. */
+  walkYaw(input: Pick<Input, 'getVirtualMove' | 'isDown'>, delta: number, enabled: boolean, movingOnGround = true): number {
+    this.manualHold = Math.max(0, this.manualHold - delta);
+    const stick = input.getVirtualMove();
+    const right = stick.x + Number(input.isDown('KeyD')) - Number(input.isDown('KeyA'));
+    const forward = stick.y + Number(input.isDown('KeyW')) - Number(input.isDown('KeyS'));
+    const angle = Math.atan2(right, forward);
+    const side = Math.abs(angle);
+    const moving = Math.hypot(right, forward) >= .22;
+    // A recenter must not turn held back or strafe input into a U-turn.
+    // Keep that course until the stick is released or steered elsewhere.
+    if (this.centerHeading) {
+      const held = this.centerHeading.angle ??= angle;
+      const change = Math.abs(Math.atan2(Math.sin(angle - held), Math.cos(angle - held)));
+      if (moving && change < .6) {
+        return MathUtils.lerp(this.centerHeading.basis, this.yaw, MathUtils.smoothstep(change, .08, .6));
+      }
+      this.centerHeading = undefined;
+    }
+    // Leave precise nudges, strafing and backing up alone.
+    if (!enabled || this.centerTarget !== undefined || this.reveal || this.turnTarget !== undefined ||
+        !moving || side < .14 || side > 1.36) {
+      this.walk = undefined;
+      return this.yaw;
+    }
+    const direction = Math.sign(angle);
+    if (this.walk?.direction !== direction) this.walk = { direction, basis: this.yaw, age: 0 };
+    const walk = this.walk;
+    // At 45° the lens follows by 27°. Taper to zero at both edges so
+    // rolling the stick toward forward or strafe smoothly hands the
+    // heading back to the player without pulling the lens back with it.
+    const arc = Math.min(.6 * side, .84 * (side - .14), 1.5 * (1.36 - side));
+    if ((walk.basis - this.yaw) * direction > arc) return this.yaw + direction * arc;
+    if (movingOnGround && !this.manualHold && this.distance >= 3) {
+      walk.age += delta;
+      const ease = MathUtils.smoothstep(walk.age, .16, .48);
+      this.yaw = MathUtils.damp(this.yaw, walk.basis - direction * arc, 2.4 * ease, delta);
+    }
+    return walk.basis;
+  }
+
+  /** An explicit request can face the gardener's direction even when
+   * automatic following is off. Preserve the player's zoom. */
+  recenter(facingYaw: number, reducedMotion: boolean): void {
+    this.takeControl();
+    this.centerHeading ??= { basis: this.walk?.basis ?? this.yaw };
+    this.walk = undefined;
+    const turn = facingYaw + Math.PI - this.yaw;
+    const target = this.yaw + Math.atan2(Math.sin(turn), Math.cos(turn));
+    if (reducedMotion) {
+      this.yaw = target;
+      this.pitch = WALKING_PITCH;
+      this.snapCenter = true;
+    } else {
+      this.centerTarget = target;
+    }
+  }
+
   faceWalk(direction: Vector3, delta: number): void {
+    this.releaseWalk();
     this.cancelTurn();
     const turn = Math.atan2(-direction.x, -direction.z) - this.yaw;
     const ease = 1 - Math.exp(-4.2 * delta);
     this.yaw += MathUtils.clamp(Math.atan2(Math.sin(turn), Math.cos(turn)) * ease, -2.5 * delta, 2.5 * delta);
-    this.pitch += (-.22 - this.pitch) * ease;
+    this.pitch += (WALKING_PITCH - this.pitch) * ease;
     this.distance += (WALKING_DISTANCE - this.distance) * ease;
   }
 
@@ -81,6 +170,7 @@ export class CameraRig {
     const x = visitor.x - site.x, z = visitor.z - site.z;
     const range = Math.hypot(x, z);
     if (range < .4) return;
+    this.releaseWalk();
     let bearing = Math.atan2(x, z);
     if (gateYaw !== undefined) {
       // Walk there ends with the gardener in front of the painted doorway.
@@ -97,6 +187,7 @@ export class CameraRig {
    * shoulder once so a hopping bird cannot keep turning the camera. */
   greet(visitor: Vector3, friend: Vector3): void {
     this.cancelTurn();
+    this.releaseWalk();
     this.greetingAge = 0;
     const dx = visitor.x - friend.x, dz = visitor.z - friend.z;
     const relative = this.yaw - Math.atan2(dx, dz);
@@ -130,6 +221,7 @@ export class CameraRig {
   /** A trail can end facing away from what just came to life. Look back
    * over the nearer shoulder, leaving space beside the gardener. */
   lookBack(subject: Vector3, view?: RestorationView, visitor?: Vector3): void {
+    this.releaseWalk();
     this.turnTarget = undefined;
     this.reveal = subject;
     this.view = view;
@@ -157,8 +249,10 @@ export class CameraRig {
 
   arrive(targetPosition: Vector3, facingYaw: number): void {
     this.cancelTurn();
+    this.releaseWalk();
+    this.manualHold = 0;
     this.yaw = facingYaw + Math.PI;
-    this.pitch = -0.22;
+    this.pitch = WALKING_PITCH;
     this.setFocus(null);
     this.focusStrength = 0;
     this.greetingMix = 0;
@@ -171,6 +265,7 @@ export class CameraRig {
   frameConversation(visitor: Vector3, subject: Object3D, delta: number, reducedMotion: boolean, height: number,
     book?: Pick<DOMRect, 'left' | 'top' | 'width'>, scale = 1, guests: readonly { object: Object3D }[] = [],
     gestureWidth = .85): void {
+    this.releaseWalk();
     const speaker = subject.getWorldPosition(new Vector3());
     const direct = Math.atan2(visitor.x - speaker.x, visitor.z - speaker.z);
     const width = height * this.camera.aspect;
@@ -231,6 +326,7 @@ export class CameraRig {
   /** A single two-shot holds across both halves of the song. Use the actual
    * marks under the tree so the two sight lines meet, even on a phone. */
   frameDuet(left: Object3D, right: Object3D, book: Pick<DOMRect, 'left' | 'top'>, height: number) {
+    this.releaseWalk();
     const a = left.position, b = right.position;
     const width = height * this.camera.aspect;
     const stacked = book.left < .30 * width;
@@ -259,6 +355,7 @@ export class CameraRig {
 
   frameFirstDance(visitor: Vector3, partner: Vector3, age: number, guests: readonly { object: Object3D }[],
     reduced = false): void {
+    this.releaseWalk();
     this.endConversation();
     LOOK_TARGET.copy(partner).lerp(visitor, 0.5);
     LOOK_TARGET.y = partner.y + 1.02;
@@ -321,6 +418,23 @@ export class CameraRig {
   update(targetPosition: Vector3, delta: number, snap = false): void {
     this.endConversation();
     this.danceAngle = undefined;
+    if (this.snapCenter) {
+      snap = true;
+      this.snapCenter = false;
+    }
+    if (this.centerTarget !== undefined) {
+      // Turn on the orbit instead of interpolating straight through the
+      // gardener on a 180-degree reset. Keep testing the boom for walls.
+      const turn = this.centerTarget - this.yaw;
+      const ease = 1 - Math.exp(-9 * delta);
+      this.yaw += MathUtils.clamp(turn * ease, -5 * delta, 5 * delta);
+      this.pitch += (WALKING_PITCH - this.pitch) * ease;
+      if (Math.abs(turn) < .003 && Math.abs(this.pitch - WALKING_PITCH) < .003) {
+        this.yaw = this.centerTarget;
+        this.pitch = WALKING_PITCH;
+        this.centerTarget = undefined;
+      }
+    }
     if (this.reveal && this.view) {
       // Cut from the desk to a steady play-lens view, not a long orbit
       // through the scenery. Keep the walk orbit intact for manual input.

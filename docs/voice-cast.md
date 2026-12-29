@@ -13,7 +13,7 @@ The original April recording sessions used ElevenLabs Multilingual v2 for the ei
 | Lumen, glowkeeper | Alice | `Xb7hH8MSUJpSbSDYk0k2` |
 | Tavi, skyroute mender | Charlie | `IKne3meq5aSn9XLyUdCD` |
 
-Arabella also reads the optional title-screen note. Juniper calls from the path and tells the story at the Heart Tree. Ferrin answers at the Night Bloom Festival. Sable gives the in-world farewell. The gardener thanks the whole gathering in the voice of Lyra (ElevenLabs v4), voice ID `ofWwoMxOYgLntvYlQLiB`. The conversational retake in `gardener-farewell.mp3` runs 5.2 seconds at −23.2 LUFS. “I’m so glad I could help you all! Listen — the whole valley’s singing again!”
+Arabella also reads the optional title-screen note. Juniper calls from the path and tells the story at the Heart Tree. Ferrin answers at the Night Bloom Festival. Sable gives the in-world farewell. The gardener thanks the whole gathering in the voice of Sarah (ElevenLabs v4), voice ID `EXAVITQu4vr4xnSDxMaL`. The spoken take in `gardener-farewell.mp3` runs 5.5 seconds at −24.0 LUFS. “I’m so glad I could help you all! Listen — the whole valley’s singing again!”
 
 ## Recording and playback
 

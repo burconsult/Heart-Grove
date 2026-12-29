@@ -99,6 +99,9 @@ export class AudioManager {
   activate(): void {
     if (this.muted || this.disposed || typeof AudioContext === 'undefined') return;
     if (!this.context) {
+      // A controller can start the game before a browser gesture. Avoid
+      // queuing a whole scene on a suspended clock that might resume much later.
+      if (navigator.userActivation?.hasBeenActive === false) return;
       try {
         this.context = new AudioContext();
       } catch {

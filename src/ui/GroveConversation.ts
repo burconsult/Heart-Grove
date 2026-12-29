@@ -98,6 +98,7 @@ export class GroveConversation {
     if (!this.isOpen) this.dialog.showModal();
     this.dialog.scrollTop = 0;
     this.accept.focus({ preventScroll: true });
+    if (this.dialog.closest('[data-gamepad]')) this.accept.scrollIntoView({ block: 'nearest' });
     if (card) {
       void prepareSouvenirCard().then(() => {
         if (!this.dialog.open || this.card !== card) return;

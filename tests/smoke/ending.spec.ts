@@ -36,11 +36,17 @@ test('festival finale: waltz, gardener, walk, Stay, Exit, credits, title and Con
   const requests: string[] = [];
   page.on('request', r => requests.push(r.url()));
   await page.route('https://**/*', route => route.abort());
-  // Observe actual Web Audio playback, not just the fetch. Keep the browser's clock and decoder.
-  await page.addInitScript(() => {
+  // Decode the shipped take with this browser. Retakes can change the length.
+  const duration = await page.evaluate(async encoded => {
+    const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+    const decoder = new OfflineAudioContext(1, 1, 44100);
+    return (await decoder.decodeAudioData(bytes.buffer)).duration;
+  }, readFileSync(new URL('../../public/audio/voices/gardener-farewell.mp3', import.meta.url)).toString('base64'));
+  expect(duration).toBeGreaterThan(5);
+  await page.addInitScript(seconds => {
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
-      if (document.querySelector('.gardener-reply') && this.buffer && Math.abs(this.buffer.duration - 5.20) < .1) {
+      if (document.querySelector('.gardener-reply') && this.buffer && Math.abs(this.buffer.duration - seconds) < .025) {
         const began = this.context.currentTime;
         this.addEventListener('ended', () => {
           document.documentElement.dataset.heard = String(this.context.currentTime - began);
@@ -48,7 +54,7 @@ test('festival finale: waltz, gardener, walk, Stay, Exit, credits, title and Con
       }
       start.apply(this, args);
     };
-  });
+  }, duration);
   await festival(page, 'gardens');
   const url = page.url();
   await page.keyboard.press('f');
@@ -78,7 +84,7 @@ test('festival finale: waltz, gardener, walk, Stay, Exit, credits, title and Con
   await page.waitForTimeout(1200);
   await expect(page.locator('.hud-objective-title')).toHaveText('Return to the Bloom Arch');
   await shot(page, '04-walk');
-  expect(Number(await page.locator('html').getAttribute('data-heard'))).toBeGreaterThan(5.0);
+  expect(Number(await page.locator('html').getAttribute('data-heard'))).toBeGreaterThan(duration - .08);
   const stay = page.getByRole('button', { name: 'Stay and explore' });
   await expect(stay).toBeFocused(walking);
   await page.waitForTimeout(500);
@@ -99,7 +105,7 @@ test('festival finale: waltz, gardener, walk, Stay, Exit, credits, title and Con
   await expect(page.locator('.ending-controls a')).toHaveAttribute('href', '/credits.html?from=game#credits');
   await page.getByRole('button', { name: 'Resume credits' }).click();
   await expect.poll(motion).toBe('running');
-  await expect(page.locator('.ending-roll')).toContainText('Lyra, ElevenLabs v4', { timeout: 10000 });
+  await expect(page.locator('.ending-roll')).toContainText('Sarah, ElevenLabs v4', { timeout: 10000 });
   await skip.click();
   const resume = page.getByRole('button', { name: 'Continue journey' });
   await expect(resume).toBeFocused();

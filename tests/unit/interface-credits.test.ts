@@ -7,7 +7,7 @@ test('standalone credits distinguish the original source from the current editio
   for (const text of [about, roll, read('README.md'), read('docs/credits.md'), read('docs/ai-usage.md')]) {
     expect(text).toContain('almost entirely reworked using OpenAI’s GPT-6.3 Astra');
   }
-  for (const text of [about, roll, read('docs/credits.md')]) expect(text).toContain('Lyra, ElevenLabs v4');
+  for (const text of [about, roll, read('docs/credits.md')]) expect(text).toContain('Sarah, ElevenLabs v4');
   const [current, history] = about.split('id="history"');
   expect(current).toContain('Standalone game');
   expect(current).toContain('https://github.com/burconsult/Heart-Grove');

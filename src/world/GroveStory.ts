@@ -46,16 +46,16 @@ export const groveEncounters = {
   farewell: { occasion: 'Under the Heart Tree', next: 'farewell' },
 } as const;
 
-export function groveObjective(chapter: GroveChapter, inHub: boolean, touch: boolean) {
-  const use = touch ? 'tap Use' : 'press E';
-  const pulse = touch ? 'tap Pulse' : 'press Q';
+export function groveObjective(chapter: GroveChapter, inHub: boolean, touch: boolean, pad = false) {
+  const use = pad ? 'press X' : touch ? 'tap Use' : 'press E';
+  const pulse = pad ? 'press LB' : touch ? 'tap Pulse' : 'press Q';
   if (inHub && (chapter === 'trail' || chapter === 'lantern')) {
     const lit = chapter === 'lantern';
     return {
       kicker: 'The lantern path',
       title: lit ? 'Find Juniper at the Heart Tree' : 'Wake the path lantern',
       description: lit ? 'The wick caught. Follow its warm lights into the grove.' : 'A voice is calling from the grove. One wick still glimmers on the misty path.',
-      hint: lit ? `Follow the lights, or ${pulse} to find the way.` : `${touch ? 'Tap the path or choose Walk there' : 'Walk with WASD or press F'}, then ${use} beside the lantern.`,
+      hint: lit ? `Follow the lights, or ${pulse} to find the way.` : `${pad ? 'Move with the left stick or press Y' : touch ? 'Tap the path or choose Walk there' : 'Walk with WASD or press F'}, then ${use} beside the lantern.`,
       progressLabel: lit ? 'Lantern kindled' : 'On the south path',
       ratio: lit ? 0.5 : 0,
     };

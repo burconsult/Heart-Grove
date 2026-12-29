@@ -4,7 +4,7 @@ ElevenLabs supplied the recorded character voices, source sounds for the local f
 
 [Burconsult](https://x.com/burconsult) created Heart Grove, a standalone game that grew out of Bloombound 1.0. The original edition used imported models alongside procedural scenery. Quaternius’s Adventurer was the original player character.
 
-This edition was almost entirely reworked using OpenAI’s GPT-6.3 Astra. The [gardener’s farewell](../public/audio/voices/gardener-farewell.mp3) uses Lyra, ElevenLabs v4.
+This edition was almost entirely reworked using OpenAI’s GPT-6.3 Astra. The [gardener’s farewell](../public/audio/voices/gardener-farewell.mp3) uses Sarah, ElevenLabs v4.
 
 OpenAI ImageGen supplied the title illustration, the gardener reference, the horizons and the views through the gates. See [landscape paintings and prompts](crossing-art.md) for the four new garden horizons and twelve wide and tall crossing scenes.
 

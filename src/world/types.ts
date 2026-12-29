@@ -74,6 +74,7 @@ export interface SettingsData {
   muted: boolean;
   subtitles: boolean;
   reducedMotion: boolean;
+  cameraFollow: boolean;
   highContrast: boolean;
   textScale: 'default' | 'large';
   quality: 'auto' | 'economy' | 'low' | 'high';

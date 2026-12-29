@@ -17,6 +17,8 @@ export class Input {
   private explainedDrag = false;
   private pendingJumps = 0;
   private dragFrom?: LookDelta;
+  private padMove: LookDelta = { x: 0, y: 0 };
+  private padSprint = false;
   private virtualMove: LookDelta = { x: 0, y: 0 };
 
   constructor(private readonly target: HTMLElement, private readonly onMouseHint: (hint: 'free' | 'drag') => void) {
@@ -28,7 +30,7 @@ export class Input {
   }
 
   get steering(): boolean {
-    return this.pendingJumps > 0 || this.virtualMove.x !== 0 || this.virtualMove.y !== 0 ||
+    return this.pendingJumps > 0 || this.padMove.x !== 0 || this.padMove.y !== 0 || this.virtualMove.x !== 0 || this.virtualMove.y !== 0 ||
       this.isDown('KeyW') || this.isDown('KeyS') || this.isDown('KeyA') || this.isDown('KeyD');
   }
 
@@ -60,7 +62,7 @@ export class Input {
   }
 
   isDown(code: string): boolean {
-    return this.pressed.has(code) || this.virtualPressed.has(code);
+    return this.pressed.has(code) || this.virtualPressed.has(code) || (code === 'ShiftLeft' && this.padSprint);
   }
 
   requestJump(): void {
@@ -90,8 +92,14 @@ export class Input {
     };
   }
 
+  setGamepad(x: number, y: number, sprint: boolean): void {
+    this.padMove.x = x;
+    this.padMove.y = y;
+    this.padSprint = sprint;
+  }
+
   getVirtualMove(): LookDelta {
-    return { ...this.virtualMove };
+    return { ...(this.padMove.x || this.padMove.y ? this.padMove : this.virtualMove) };
   }
 
   addLookDelta(x: number, y: number): void {
@@ -213,6 +221,7 @@ export class Input {
     this.lookDelta = { x: 0, y: 0 };
     this.lookTravel = 0;
     this.virtualPressed.clear();
+    this.setGamepad(0, 0, false);
     this.virtualMove = { x: 0, y: 0 };
     this.zoomDelta = 0;
     this.pressed.clear();

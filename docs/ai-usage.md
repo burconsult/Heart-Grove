@@ -2,9 +2,13 @@
 
 This edition was almost entirely reworked using OpenAI’s GPT-6.3 Astra.
 
+## 2026-12-29
+
+The gardener’s [final line](voice-cast.md) was recorded again with Sarah in ElevenLabs v4. We kept the words, chose a clear, conversational reading and timed “Listen” to the gardener’s hand rising to her ear.
+
 ## 2026-12-20
 
-OpenAI ImageGen painted four garden horizons and wide and tall views of the four gardens, the early Grove and the festival. The [landscape notes](crossing-art.md) preserve the prompts. The [voice notes](voice-cast.md) document the new spoken farewell recorded with Lyra in ElevenLabs v4. Three.js draws the keepers’ changing expressions, clothing and complexion in real time.
+OpenAI ImageGen painted four garden horizons and wide and tall views of the four gardens, the early Grove and the festival. The [landscape notes](crossing-art.md) preserve the prompts. The [voice notes](voice-cast.md) document the earlier farewell recorded with Lyra in ElevenLabs v4. Three.js draws the keepers’ changing expressions, clothing and complexion in real time.
 
 The final model pass revisited all twelve garden repairs. The hive’s shutter now carries its bolt away from the doorway. Six bees follow separate flight paths into the flowers. Other changes include the turning sluice wheel, the bridge boards settling onto their supports, chime clappers, an opening spirit cocoon and the mill sails. The [review guide](review-guide.md) walks through the playable build.
 

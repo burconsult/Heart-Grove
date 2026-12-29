@@ -6,6 +6,7 @@ const SETTINGS_KEY = 'bloombound-settings';
 export const DEFAULT_SETTINGS: SettingsData = {
   muted: false,
   subtitles: true,
+  cameraFollow: true,
   reducedMotion:
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true,
@@ -60,6 +61,7 @@ export class SettingsStore {
 
 function normalizeSettings(value: Partial<SettingsData>): SettingsData {
   return {
+    cameraFollow: typeof value.cameraFollow === 'boolean' ? value.cameraFollow : DEFAULT_SETTINGS.cameraFollow,
     muted: typeof value.muted === 'boolean' ? value.muted : DEFAULT_SETTINGS.muted,
     subtitles:
       typeof value.subtitles === 'boolean'

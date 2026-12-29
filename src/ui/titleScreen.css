@@ -167,6 +167,9 @@
 .start-about::after { content: '↗' / ''; margin-left: .4em; }
 .start-about:hover, .start-new:hover { text-decoration-color: var(--gold); }
 .start-controls > span { gap: 7px; color: #f9f2da; font-size: .82rem; font-weight: 650; }
+.start-controls .start-sound-cue { color: var(--gold); text-shadow: 0 1px 5px #041b18; }
+.start-controls .start-sound-cue[hidden] { display: none; }
+#app[data-gamepad] .start-controls { display: flex; justify-content: center; }
 .start-controls kbd {
   font: 800 .72rem/1 var(--font-ui); letter-spacing: .03em; padding: 6px 7px;
   border: 1px solid var(--hairline); border-radius: 7px; color: var(--gold); background: #112b26c9;

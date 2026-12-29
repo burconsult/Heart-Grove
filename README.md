@@ -10,7 +10,7 @@ Follow a luna moth and bring four sleeping gardens back to life in this 3D adven
 
 ## Controls
 
-Press `F` to walk to the first lantern and `E` to light it. Use `WASD` to explore and `Q` to find your next objective. On touchscreens, tap to walk and drag to look around. Progress saves in this browser when local storage is available.
+Press `F` to walk to the first lantern and `E` to light it. On a controller, use `Y` then `X` (△ then □ on PlayStation). Explore with `WASD`, the left stick or a tap. Progress saves in this browser when local storage is available.
 
 ## How it was built
 

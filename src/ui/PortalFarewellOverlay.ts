@@ -5,7 +5,7 @@ const cards = [
   ['Heart Grove', 'The Night Bloom Festival', 'Created by Burconsult'],
   ['The Heart Tree', 'At home in the grove', 'Juniper · Rowan · Mira · Sable'],
   ['Across the gates', 'The returning keepers', 'Ferrin of Sunken Garden', 'Ember of Cinder Meadow', 'Lumen of Mosslight Hollow', 'Tavi of Cloudmill Ridge'],
-  ['The Night Bloom Waltz', 'Voices, sound & music', 'Performed with ElevenLabs', 'The gardener’s farewell · Lyra, ElevenLabs v4'],
+  ['The Night Bloom Waltz', 'Voices, sound & music', 'Performed with ElevenLabs', 'The gardener’s farewell · Sarah, ElevenLabs v4'],
   ['The living valley', 'Art & development', 'Illustrations by OpenAI ImageGen', 'This edition was almost entirely reworked using OpenAI’s GPT-6.3 Astra.'],
   ['Under the canopy', 'Built with', 'Three.js · TypeScript · Vite', '@pmndrs/vanilla · postprocessing'],
   ['Thank you for playing', 'Until next time', '“Whenever you come back, this gate will know your step.”', '— Sable'],
